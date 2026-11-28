@@ -69,10 +69,10 @@ const Layout = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     currentPath.startsWith("/admin/doctor-shifts") ? "font-semibold" : "font-medium",
     true
   )}">Doctor Shifts</span></a> <a class="${"flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all " + escape(
-    currentPath.startsWith("/admin/dokter-suster") ? "bg-primary/10 text-primary border border-primary/20" : "hover:bg-white/5 hover:text-white",
+    currentPath.startsWith("/admin/doctor-suster") ? "bg-primary/10 text-primary border border-primary/20" : "hover:bg-white/5 hover:text-white",
     true
-  )}" href="/admin/dokter-suster"><span class="material-symbols-outlined" data-svelte-h="svelte-hm4qa2">badge</span> <span class="${"text-sm " + escape(
-    currentPath.startsWith("/admin/dokter-suster") ? "font-semibold" : "font-medium",
+  )}" href="/admin/doctor-suster"><span class="material-symbols-outlined" data-svelte-h="svelte-hm4qa2">badge</span> <span class="${"text-sm " + escape(
+    currentPath.startsWith("/admin/doctor-suster") ? "font-semibold" : "font-medium",
     true
   )}">Dokter ↔ Suster</span></a> <a class="${"flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all " + escape(
     currentPath.startsWith("/admin/doctor-items") ? "bg-primary/10 text-primary border border-primary/20" : "hover:bg-white/5 hover:text-white",

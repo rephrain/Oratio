@@ -21,12 +21,20 @@ async function GET({ params, url }) {
     item: encounterItems,
     item_name: items.name
   }).from(encounterItems).leftJoin(items, eq(encounterItems.item_id, items.id)).where(eq(encounterItems.encounter_id, payment.encounter_id));
-  eItemsRaw.map((r) => ({
+  const eItems = eItemsRaw.map((r) => ({
     ...r.item,
     item_name: r.item_name
   }));
-  url.origin;
-  const pdfBuffer = await generatePaymentReceiptPdf();
+  const origin = url.origin;
+  const pdfBuffer = await generatePaymentReceiptPdf({
+    payment,
+    encounter,
+    patient,
+    doctor,
+    cashier,
+    items: eItems,
+    origin
+  });
   return new Response(pdfBuffer, {
     headers: {
       "Content-Type": "application/pdf",

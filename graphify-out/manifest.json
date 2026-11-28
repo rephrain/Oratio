@@ -235,8 +235,8 @@
     "semantic_hash": "2857d7dbd4ea2a648eae73ea7ad62d48"
   },
   "src/lib/server/pdfGenerator.js": {
-    "mtime": 1789306264.9285252,
-    "ast_hash": "7e129ade1719b92178dc160308001a48",
+    "mtime": 1795784299.0189955,
+    "ast_hash": "b0df9831b1b3b98202a605e48b7a09a3",
     "semantic_hash": ""
   },
   "src/lib/server/realtime/authorizationRules.js": {
@@ -335,8 +335,8 @@
     "semantic_hash": "83d1bbb80209c4922ed7986019ecca2c"
   },
   "src/routes/admin/+layout.svelte": {
-    "mtime": 1786687677.3277779,
-    "ast_hash": "c3949cebf61dcb0151f39d9062bf0c23",
+    "mtime": 1795847268.021104,
+    "ast_hash": "ac9f445e4775b4669a9d4526f8479ec5",
     "semantic_hash": ""
   },
   "src/routes/admin/+page.svelte": {
@@ -345,8 +345,8 @@
     "semantic_hash": ""
   },
   "src/routes/admin/[table]/+page.svelte": {
-    "mtime": 1786687638.2908418,
-    "ast_hash": "30fc7544cef54dbee2a31088cacb1b73",
+    "mtime": 1795847269.3132157,
+    "ast_hash": "504526442e37b160721db4d616604428",
     "semantic_hash": ""
   },
   "src/routes/admin/import/+page.svelte": {
@@ -355,8 +355,8 @@
     "semantic_hash": "63743d22e299aeb36edc75ca5f41cee7"
   },
   "src/routes/api/admin/[table]/+server.js": {
-    "mtime": 1787064452.2143211,
-    "ast_hash": "237a3264e88c1da3773ce08b8e684ded",
+    "mtime": 1795847270.7538538,
+    "ast_hash": "bb1d2293289df98e3ade03affccee5dd",
     "semantic_hash": ""
   },
   "src/routes/api/admin/dashboard/+server.js": {
@@ -795,8 +795,8 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1784047716.142998,
-    "ast_hash": "3db635b1db1bd0700213091c81e56a18",
+    "mtime": 1789397008.4521337,
+    "ast_hash": "5e13a8b3415ba4f1e871369db5f74b21",
     "semantic_hash": ""
   },
   "graphify-out/memory/query_20260719_042019_review_replacing_doctor_item_ownership_with_specia.md": {
@@ -882,6 +882,11 @@
   "src/routes/api/cron/+server.js": {
     "mtime": 1787899277.9597733,
     "ast_hash": "c911f9e10f84c0480150b222ab5840f3",
+    "semantic_hash": ""
+  },
+  "uploads/8dc2a6ea-8647-4eaa-8a34-cb593295911f.png": {
+    "mtime": 1794626829.502318,
+    "ast_hash": "e98aefd03d9a044aaf08eccba3fda2e9",
     "semantic_hash": ""
   }
 }

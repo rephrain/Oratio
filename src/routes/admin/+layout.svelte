@@ -129,16 +129,16 @@
 			</a>
 			<a
 				class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all {currentPath.startsWith(
-					'/admin/dokter-suster',
+					'/admin/doctor-suster',
 				)
 					? 'bg-primary/10 text-primary border border-primary/20'
 					: 'hover:bg-white/5 hover:text-white'}"
-				href="/admin/dokter-suster"
+				href="/admin/doctor-suster"
 			>
 				<span class="material-symbols-outlined">badge</span>
 				<span
 					class="text-sm {currentPath.startsWith(
-						'/admin/dokter-suster',
+						'/admin/doctor-suster',
 					)
 						? 'font-semibold'
 						: 'font-medium'}">Dokter ↔ Suster</span

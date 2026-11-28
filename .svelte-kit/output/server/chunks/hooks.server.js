@@ -1,39 +1,7 @@
-import { d as db, e as encounters, u as users } from "./index3.js";
-import { and, eq, lt, inArray } from "drizzle-orm";
-import { cleanupExpiredRefreshTokens, verifyToken, rotateRefreshToken, revokeAllUserSessions } from "./auth.js";
-async function runEndOfDayCron() {
-  const today = new Date((/* @__PURE__ */ new Date()).toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
-  today.setHours(0, 0, 0, 0);
-  try {
-    const cancelled = await db.update(encounters).set({ status: "Cancelled", updated_at: /* @__PURE__ */ new Date() }).where(
-      and(
-        eq(encounters.status, "Planned"),
-        lt(encounters.created_at, today)
-      )
-    ).returning();
-    const discontinued = await db.update(encounters).set({ status: "Discontinued", updated_at: /* @__PURE__ */ new Date() }).where(
-      and(
-        inArray(encounters.status, ["In Progress", "On Hold"]),
-        lt(encounters.created_at, today)
-      )
-    ).returning();
-    const cleanedTokens = await cleanupExpiredRefreshTokens();
-    console.log(`[CRON] End-of-day: ${cancelled.length} cancelled, ${discontinued.length} discontinued, ${cleanedTokens ? cleanedTokens.length || "expired" : 0} refresh tokens cleaned`);
-    return { cancelled: cancelled.length, discontinued: discontinued.length };
-  } catch (error) {
-    console.error("[CRON] Error:", error);
-    throw error;
-  }
-}
-if (process.env.ENABLE_CRON === "true") {
-  setInterval(async () => {
-    const now = new Date((/* @__PURE__ */ new Date()).toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
-    if (now.getHours() === 0 && now.getMinutes() < 5) {
-      await runEndOfDayCron();
-    }
-  }, 5 * 60 * 1e3);
-  console.log("[CRON] End-of-day cron enabled");
-}
+import "./cron.js";
+import { verifyToken, rotateRefreshToken, revokeAllUserSessions } from "./auth.js";
+import { d as db, u as users } from "./index3.js";
+import { eq } from "drizzle-orm";
 process.env.TZ = "Asia/Jakarta";
 const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/refresh"];
 const ROLE_PATHS = {

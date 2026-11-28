@@ -102,7 +102,10 @@ async function GET({ params, url }) {
     }
   }
   const filters = [];
-  const skipParams = ["page", "limit", "offset", "all", "q", "doctor_id"];
+  const skipParams = ["page", "limit", "offset", "all", "q"];
+  if (params.table === "items") {
+    skipParams.push("doctor_id");
+  }
   const doctorIdParam = url.searchParams.get("doctor_id");
   if (params.table === "items" && doctorIdParam) {
     const assignedItemRows = await db.select({ item_id: doctorItems.item_id }).from(doctorItems).where(eq(doctorItems.doctor_id, doctorIdParam));

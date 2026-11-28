@@ -10,25 +10,69 @@
 
 	// Child table relationships — parent slug → list of child descriptors
 	const CHILD_TABLE_MAP = {
-		'users': [
-			{ childTable: 'doctor-shifts', fkKey: 'user_id', label: 'Shift Dokter' },
-			{ childTable: 'dokter-suster', fkKey: 'dokter_id', label: 'Suster Pendamping' },
-			{ childTable: 'doctor-items',  fkKey: 'doctor_id', label: 'Item Tindakan Dokter' }
+		users: [
+			{
+				childTable: "doctor-shifts",
+				fkKey: "user_id",
+				label: "Shift Dokter",
+			},
+			{
+				childTable: "doctor-suster",
+				fkKey: "doctor_id",
+				label: "Suster Pendamping",
+			},
+			{
+				childTable: "doctor-items",
+				fkKey: "doctor_id",
+				label: "Item Tindakan Dokter",
+			},
 		],
-		'items': [
-			{ childTable: 'doctor-items',  fkKey: 'item_id', label: 'Dokter Pengguna' }
+		items: [
+			{
+				childTable: "doctor-items",
+				fkKey: "item_id",
+				label: "Dokter Pengguna",
+			},
 		],
-		'patients': [
-			{ childTable: 'patient-disease-history', fkKey: 'patient_id', label: 'Riwayat Penyakit' },
-			{ childTable: 'patient-allergy',          fkKey: 'patient_id', label: 'Alergi' },
-			{ childTable: 'patient-medication',       fkKey: 'patient_id', label: 'Pengobatan' }
+		patients: [
+			{
+				childTable: "patient-disease-history",
+				fkKey: "patient_id",
+				label: "Riwayat Penyakit",
+			},
+			{
+				childTable: "patient-allergy",
+				fkKey: "patient_id",
+				label: "Alergi",
+			},
+			{
+				childTable: "patient-medication",
+				fkKey: "patient_id",
+				label: "Pengobatan",
+			},
 		],
-		'encounters': [
-			{ childTable: 'status-history',           fkKey: 'encounter_id', label: 'Status History' },
-			{ childTable: 'encounter-prescriptions',  fkKey: 'encounter_id', label: 'Resep' },
-			{ childTable: 'encounter-items',          fkKey: 'encounter_id', label: 'Item Tagihan' },
-			{ childTable: 'encounter-referrals',      fkKey: 'encounter_id', label: 'Rujukan' }
-		]
+		encounters: [
+			{
+				childTable: "status-history",
+				fkKey: "encounter_id",
+				label: "Status History",
+			},
+			{
+				childTable: "encounter-prescriptions",
+				fkKey: "encounter_id",
+				label: "Resep",
+			},
+			{
+				childTable: "encounter-items",
+				fkKey: "encounter_id",
+				label: "Item Tagihan",
+			},
+			{
+				childTable: "encounter-referrals",
+				fkKey: "encounter_id",
+				label: "Rujukan",
+			},
+		],
 	};
 
 	$: childDefs = CHILD_TABLE_MAP[tableName] || [];
@@ -56,8 +100,8 @@
 	let fkLoading = {};
 
 	// Child table state
-	let activeTab = 'main';
-	let childRecords = {};         // { childTableSlug: [rows] }
+	let activeTab = "main";
+	let childRecords = {}; // { childTableSlug: [rows] }
 	let childOriginalRecords = {}; // snapshot for diffing on save
 
 	// Delete confirmation
@@ -80,7 +124,7 @@
 	function initDefaults() {
 		const record = {};
 		for (const field of formFields) {
-			if (field.type === 'm2m') {
+			if (field.type === "m2m") {
 				record[field.key] = [];
 			} else if (field.defaultValue !== undefined) {
 				record[field.key] = field.defaultValue;
@@ -91,7 +135,7 @@
 
 	// Load FK lookup data for a given fkTable with optional filters
 	async function loadFkLookup(fkTable, filter = null) {
-		const cacheKey = filter 
+		const cacheKey = filter
 			? `${fkTable}?${new URLSearchParams(filter).toString()}`
 			: fkTable;
 
@@ -151,19 +195,31 @@
 			// Build columns from field definitions
 			if (formFields.length > 0) {
 				columns = formFields
-					.filter((f) => !f.createOnly && f.type !== "password" && f.type !== "textarea" && f.type !== "m2m")
+					.filter(
+						(f) =>
+							!f.createOnly &&
+							f.type !== "password" &&
+							f.type !== "textarea" &&
+							f.type !== "m2m",
+					)
 					.map((f) => ({
 						key: f.key,
 						label: f.label,
 						sortable: true,
 						format: (val) => {
 							if (val === null || val === undefined) return "-";
-							if (typeof val === "boolean") return val ? "✅" : "❌";
-							
+							if (typeof val === "boolean")
+								return val ? "✅" : "❌";
+
 							// Format datetime
-							if (f.type === "datetime" && typeof val === "string") {
+							if (
+								f.type === "datetime" &&
+								typeof val === "string"
+							) {
 								try {
-									return new Date(val).toLocaleString("id-ID");
+									return new Date(val).toLocaleString(
+										"id-ID",
+									);
 								} catch {
 									return val;
 								}
@@ -172,28 +228,30 @@
 							if (f.type === "fk") {
 								const lookup = fkLookups[getCacheKey(f)] || [];
 								const found = lookup.find((l) => l.id === val);
-								return found ? (found[f.fkLabel] || String(val)) : String(val);
+								return found
+									? found[f.fkLabel] || String(val)
+									: String(val);
 							}
 							return String(val);
 						},
 					}));
 
 				// Add M2M columns with custom formatters to show labels in the table
-				const m2mFields = formFields.filter(f => f.type === 'm2m');
+				const m2mFields = formFields.filter((f) => f.type === "m2m");
 				for (const f of m2mFields) {
 					columns.push({
 						key: f.key,
 						label: f.label,
 						sortable: false,
 						format: (val) => {
-							if (!val || !Array.isArray(val)) return '-';
+							if (!val || !Array.isArray(val)) return "-";
 							const lookup = fkLookups[getCacheKey(f)] || [];
-							const labels = val.map(id => {
-								const found = lookup.find(l => l.id === id);
+							const labels = val.map((id) => {
+								const found = lookup.find((l) => l.id === id);
 								return found ? found[f.fkLabel] : id;
 							});
-							return labels.join(', ');
-						}
+							return labels.join(", ");
+						},
 					});
 				}
 				columns = columns; // for reactivity
@@ -234,7 +292,7 @@
 	function openCreate() {
 		editRecord = initDefaults();
 		modalMode = "create";
-		activeTab = 'main';
+		activeTab = "main";
 		childRecords = {};
 		childOriginalRecords = {};
 		showModal = true;
@@ -245,11 +303,11 @@
 	function openEdit(row) {
 		editRecord = { ...row };
 		// Clear sensitive fields
-		formFields.forEach(f => {
-			if (f.type === 'password') editRecord[f.key] = '';
+		formFields.forEach((f) => {
+			if (f.type === "password") editRecord[f.key] = "";
 		});
 		modalMode = "edit";
-		activeTab = 'main';
+		activeTab = "main";
 		childRecords = {};
 		childOriginalRecords = {};
 		showModal = true;
@@ -339,7 +397,7 @@
 				const val = editRecord[field.key];
 				if (val === undefined || val === null || val === "") {
 					addToast(`${field.label} wajib diisi`, "error");
-					activeTab = 'main';
+					activeTab = "main";
 					return;
 				}
 			}
@@ -388,7 +446,7 @@
 		for (const def of CHILD_TABLE_MAP[tableName] || []) {
 			const fields = ADMIN_TABLES[def.childTable]?.fields || [];
 			for (const f of fields) {
-				if (f.type === 'fk') await loadFkLookup(f.fkTable, f.fkFilter);
+				if (f.type === "fk") await loadFkLookup(f.fkTable, f.fkFilter);
 			}
 		}
 	}
@@ -397,13 +455,20 @@
 	async function loadChildRecords(parentId) {
 		for (const def of CHILD_TABLE_MAP[tableName] || []) {
 			try {
-				const res = await fetch(`/api/admin/${def.childTable}?${def.fkKey}=${encodeURIComponent(parentId)}&limit=200`);
+				const res = await fetch(
+					`/api/admin/${def.childTable}?${def.fkKey}=${encodeURIComponent(parentId)}&limit=200`,
+				);
 				const resp = await res.json();
 				const rows = resp.data || [];
-				childRecords[def.childTable] = rows.map(r => ({ ...r }));
-				childOriginalRecords[def.childTable] = rows.map(r => ({ ...r }));
+				childRecords[def.childTable] = rows.map((r) => ({ ...r }));
+				childOriginalRecords[def.childTable] = rows.map((r) => ({
+					...r,
+				}));
 			} catch (err) {
-				console.error(`Failed to load child records for ${def.childTable}:`, err);
+				console.error(
+					`Failed to load child records for ${def.childTable}:`,
+					err,
+				);
 				childRecords[def.childTable] = [];
 				childOriginalRecords[def.childTable] = [];
 			}
@@ -414,29 +479,38 @@
 	// Diff and sync child records against the API after parent is saved
 	async function syncChildRecords(parentId) {
 		for (const def of CHILD_TABLE_MAP[tableName] || []) {
-			const current  = childRecords[def.childTable]         || [];
+			const current = childRecords[def.childTable] || [];
 			const original = childOriginalRecords[def.childTable] || [];
 
 			// Delete rows removed by user
-			const toDelete = original.filter(o => o.id && !current.find(c => c.id === o.id));
+			const toDelete = original.filter(
+				(o) => o.id && !current.find((c) => c.id === o.id),
+			);
 			for (const row of toDelete) {
-				await fetch(`/api/admin/${def.childTable}?id=${row.id}`, { method: 'DELETE' });
+				await fetch(`/api/admin/${def.childTable}?id=${row.id}`, {
+					method: "DELETE",
+				});
 			}
 
 			// Create / update remaining rows
 			for (const row of current) {
-				const isExisting = row.id && original.find(o => o.id === row.id);
+				const isExisting =
+					row.id && original.find((o) => o.id === row.id);
 				const childFields = ADMIN_TABLES[def.childTable]?.fields || [];
 				const payload = {};
 				for (const f of childFields) {
 					if (f.readOnly || f.autoGenerate) continue;
-					if (f.key === def.fkKey) { payload[f.key] = parentId; continue; }
+					if (f.key === def.fkKey) {
+						payload[f.key] = parentId;
+						continue;
+					}
 					const v = row[f.key];
-					if (v !== undefined && v !== '') {
-						if (f.type === 'number') payload[f.key] = Number(v);
-						else if (f.type === 'boolean') payload[f.key] = v === true || v === 'true';
+					if (v !== undefined && v !== "") {
+						if (f.type === "number") payload[f.key] = Number(v);
+						else if (f.type === "boolean")
+							payload[f.key] = v === true || v === "true";
 						else payload[f.key] = v;
-					} else if (v === '' && !f.required) {
+					} else if (v === "" && !f.required) {
 						payload[f.key] = null;
 					}
 				}
@@ -444,9 +518,9 @@
 				if (isExisting) payload.id = row.id;
 
 				await fetch(`/api/admin/${def.childTable}`, {
-					method: isExisting ? 'PUT' : 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify(payload)
+					method: isExisting ? "PUT" : "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(payload),
 				});
 			}
 		}
@@ -454,13 +528,14 @@
 
 	// Return child table fields that are editable in the inline editor
 	function getChildModalFields(childTableSlug, fkKey) {
-		return (ADMIN_TABLES[childTableSlug]?.fields || []).filter(f =>
-			f.key !== fkKey &&
-			!f.readOnly &&
-			!f.autoGenerate &&
-			f.key !== 'id' &&
-			f.key !== 'created_at' &&
-			f.key !== 'updated_at'
+		return (ADMIN_TABLES[childTableSlug]?.fields || []).filter(
+			(f) =>
+				f.key !== fkKey &&
+				!f.readOnly &&
+				!f.autoGenerate &&
+				f.key !== "id" &&
+				f.key !== "created_at" &&
+				f.key !== "updated_at",
 		);
 	}
 
@@ -470,7 +545,10 @@
 		for (const f of fields) {
 			if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue;
 		}
-		childRecords[childTableSlug] = [...(childRecords[childTableSlug] || []), defaults];
+		childRecords[childTableSlug] = [
+			...(childRecords[childTableSlug] || []),
+			defaults,
+		];
 		childRecords = childRecords;
 	}
 
@@ -486,14 +564,23 @@
 		const arr = [...(childRecords[childTableSlug] || [])];
 		if (field.options?.length > 0) {
 			const firstOpt = field.options[0];
-			if (typeof firstOpt === 'object' && typeof firstOpt.value === 'number') {
-				arr[rowIdx] = { ...arr[rowIdx], [field.key]: rawVal === '' ? null : parseInt(rawVal, 10) };
+			if (
+				typeof firstOpt === "object" &&
+				typeof firstOpt.value === "number"
+			) {
+				arr[rowIdx] = {
+					...arr[rowIdx],
+					[field.key]: rawVal === "" ? null : parseInt(rawVal, 10),
+				};
 				childRecords[childTableSlug] = arr;
 				childRecords = childRecords;
 				return;
 			}
 		}
-		arr[rowIdx] = { ...arr[rowIdx], [field.key]: rawVal === '' ? null : rawVal };
+		arr[rowIdx] = {
+			...arr[rowIdx],
+			[field.key]: rawVal === "" ? null : rawVal,
+		};
 		childRecords[childTableSlug] = arr;
 		childRecords = childRecords;
 	}
@@ -528,7 +615,10 @@
 				method: "DELETE",
 			});
 			if (res.ok) {
-				addToast(`Semua data ${tableConfig?.label || tableName} berhasil dihapus`, "success");
+				addToast(
+					`Semua data ${tableConfig?.label || tableName} berhasil dihapus`,
+					"success",
+				);
 				showDeleteAllConfirm = false;
 				loadData();
 			} else {
@@ -558,7 +648,7 @@
 			}
 
 			// 2. Map data to export format using column definitions
-			const exportRows = allData.map(row => {
+			const exportRows = allData.map((row) => {
 				const mapped = {};
 				for (const col of columns) {
 					// Use the existing column formatters (which handle dates, booleans, and FKs)
@@ -573,20 +663,25 @@
 
 			// 3. Generate CSV
 			const csv = Papa.unparse(exportRows);
-			
+
 			// 4. Download file with Excel BOM for UTF-8 compatibility
-			const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+			const blob = new Blob(["\uFEFF" + csv], {
+				type: "text/csv;charset=utf-8;",
+			});
 			const link = document.createElement("a");
 			const url = URL.createObjectURL(blob);
-			const timestamp = new Date().toISOString().split('T')[0];
-			
+			const timestamp = new Date().toISOString().split("T")[0];
+
 			link.setAttribute("href", url);
-			link.setAttribute("download", `${tableName}-export-${timestamp}.csv`);
-			link.style.visibility = 'hidden';
+			link.setAttribute(
+				"download",
+				`${tableName}-export-${timestamp}.csv`,
+			);
+			link.style.visibility = "hidden";
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);
-			
+
 			addToast("Export berhasil diunduh", "success");
 		} catch (err) {
 			console.error(err);
@@ -652,38 +747,57 @@
 <div class="p-8 space-y-8 overflow-y-auto custom-scrollbar">
 	<div class="flex items-end justify-between">
 		<div>
-			<h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight mb-2">
+			<h1
+				class="text-3xl font-black text-slate-900 dark:text-white tracking-tight mb-2"
+			>
 				{tableConfig?.label || tableName}
 			</h1>
-			<p class="text-slate-500 font-medium">{total} total records in database</p>
+			<p class="text-slate-500 font-medium">
+				{total} total records in database
+			</p>
 		</div>
 		<div class="flex gap-3">
-			<a href="/admin" class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-				<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+			<a
+				href="/admin"
+				class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+			>
+				<span class="material-symbols-outlined text-[18px]"
+					>arrow_back</span
+				>
 				Dashboard
 			</a>
 			{#if total > 0}
-				<button 
+				<button
 					class="px-4 py-2 border border-red-200 dark:border-red-900/30 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white dark:hover:bg-red-600 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 transition-all"
-					on:click={() => showDeleteAllConfirm = true}
+					on:click={() => (showDeleteAllConfirm = true)}
 				>
-					<span class="material-symbols-outlined text-[18px]">delete_sweep</span>
+					<span class="material-symbols-outlined text-[18px]"
+						>delete_sweep</span
+					>
 					Hapus Semua
 				</button>
 			{/if}
-			<button 
-				class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50" 
+			<button
+				class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
 				on:click={exportToExcel}
 				disabled={exporting || total === 0}
 			>
 				{#if exporting}
-					<span class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+					<span
+						class="material-symbols-outlined text-[18px] animate-spin"
+						>progress_activity</span
+					>
 				{:else}
-					<span class="material-symbols-outlined text-[18px]">download</span>
+					<span class="material-symbols-outlined text-[18px]"
+						>download</span
+					>
 				{/if}
 				Export
 			</button>
-			<button class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-bold flex items-center gap-2 shadow-lg shadow-primary/30 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all" on:click={openCreate}>
+			<button
+				class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-bold flex items-center gap-2 shadow-lg shadow-primary/30 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all"
+				on:click={openCreate}
+			>
 				<span class="material-symbols-outlined text-[18px]">add</span>
 				Tambah
 			</button>
@@ -712,14 +826,18 @@
 						on:click|stopPropagation={() => openEdit(row)}
 						title="Edit"
 					>
-						<span class="material-symbols-outlined text-[20px]">edit</span>
+						<span class="material-symbols-outlined text-[20px]"
+							>edit</span
+						>
 					</button>
 					<button
 						class="p-2 text-slate-400 hover:bg-red-500/10 hover:text-red-500 rounded-lg transition-colors flex items-center focus:outline-none"
 						on:click|stopPropagation={() => confirmDelete(row.id)}
 						title="Hapus"
 					>
-						<span class="material-symbols-outlined text-[20px]">delete</span>
+						<span class="material-symbols-outlined text-[20px]"
+							>delete</span
+						>
 					</button>
 				</div>
 			</td>
@@ -730,38 +848,54 @@
 <!-- Create/Edit Modal -->
 <AdminModal
 	bind:show={showModal}
-	title="{modalMode === 'create' ? 'Tambah' : 'Edit'} {tableConfig?.label || ''}"
+	title="{modalMode === 'create' ? 'Tambah' : 'Edit'} {tableConfig?.label ||
+		''}"
 	size="lg"
 >
 	<!-- Tab navigation (shown only for tables that have child relations) -->
 	{#if childDefs.length > 0}
-		<div class="flex gap-1 mb-6 border-b border-slate-200 dark:border-slate-700 overflow-x-auto pb-px">
+		<div
+			class="flex gap-1 mb-6 border-b border-slate-200 dark:border-slate-700 overflow-x-auto pb-px"
+		>
 			<button
 				class="px-4 py-2 text-sm font-bold rounded-t-lg whitespace-nowrap transition-colors
 					{activeTab === 'main'
-						? 'bg-primary text-white shadow-sm'
-						: 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-				on:click={() => (activeTab = 'main')}
+					? 'bg-primary text-white shadow-sm'
+					: 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+				on:click={() => (activeTab = "main")}
 			>
-				<span class="material-symbols-outlined text-[15px] align-middle mr-1">edit_note</span>
+				<span
+					class="material-symbols-outlined text-[15px] align-middle mr-1"
+					>edit_note</span
+				>
 				Detail Utama
 			</button>
 			{#each childDefs as def}
 				<button
 					class="px-4 py-2 text-sm font-bold rounded-t-lg whitespace-nowrap transition-colors flex items-center gap-1.5
 						{activeTab === def.childTable
-							? 'bg-primary text-white shadow-sm'
-							: 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}
+						? 'bg-primary text-white shadow-sm'
+						: 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}
 						{modalMode === 'create' ? 'opacity-50 cursor-not-allowed' : ''}"
-					on:click={() => { if (modalMode !== 'create') activeTab = def.childTable; }}
-					disabled={modalMode === 'create'}
-					title={modalMode === 'create' ? 'Simpan record induk terlebih dahulu' : ''}
+					on:click={() => {
+						if (modalMode !== "create") activeTab = def.childTable;
+					}}
+					disabled={modalMode === "create"}
+					title={modalMode === "create"
+						? "Simpan record induk terlebih dahulu"
+						: ""}
 				>
-					<span class="material-symbols-outlined text-[15px]">table_rows</span>
+					<span class="material-symbols-outlined text-[15px]"
+						>table_rows</span
+					>
 					{def.label}
 					{#if (childRecords[def.childTable] || []).length > 0}
-						<span class="text-[10px] font-black px-1.5 py-0.5 rounded-full
-							{activeTab === def.childTable ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}">
+						<span
+							class="text-[10px] font-black px-1.5 py-0.5 rounded-full
+							{activeTab === def.childTable
+								? 'bg-white/20 text-white'
+								: 'bg-primary/10 text-primary'}"
+						>
 							{childRecords[def.childTable].length}
 						</span>
 					{/if}
@@ -771,92 +905,266 @@
 	{/if}
 
 	<!-- ── MAIN TAB: parent record fields ─────────────────────────────── -->
-	{#if activeTab === 'main'}
+	{#if activeTab === "main"}
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
 			{#each getModalFields(modalMode) as field (field.key)}
 				{@const isDisabled =
 					field.readOnly ||
 					(field.editReadOnly && modalMode === "edit")}
-				<div class="flex flex-col gap-1.5 {field.type === 'textarea' ? 'sm:col-span-2' : ''}">
-					<label class="text-sm font-bold text-slate-700 dark:text-slate-300" for="inp-{field.key}">
+				<div
+					class="flex flex-col gap-1.5 {field.type === 'textarea'
+						? 'sm:col-span-2'
+						: ''}"
+				>
+					<label
+						class="text-sm font-bold text-slate-700 dark:text-slate-300"
+						for="inp-{field.key}"
+					>
 						{field.label}
-						{#if field.required && !isDisabled}<span class="text-red-500">*</span>{/if}
+						{#if field.required && !isDisabled}<span
+								class="text-red-500">*</span
+							>{/if}
 					</label>
 
 					{#if isDisabled}
-						<input id="inp-{field.key}" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-500 cursor-not-allowed w-full" value={editRecord[field.key] ?? ""} disabled />
+						<input
+							id="inp-{field.key}"
+							class="px-4 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-500 cursor-not-allowed w-full"
+							value={editRecord[field.key] ?? ""}
+							disabled
+						/>
 					{:else if field.type === "select"}
-						<select id="inp-{field.key}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white" value={editRecord[field.key] ?? ""} on:change={(e) => handleSelectChange(field, e)}>
+						<select
+							id="inp-{field.key}"
+							class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white"
+							value={editRecord[field.key] ?? ""}
+							on:change={(e) => handleSelectChange(field, e)}
+						>
 							<option value="">-- Pilih --</option>
-							{#each field.options || [] as opt}<option value={getOptionValue(opt)}>{getOptionLabel(opt)}</option>{/each}
+							{#each field.options || [] as opt}<option
+									value={getOptionValue(opt)}
+									>{getOptionLabel(opt)}</option
+								>{/each}
 						</select>
 					{:else if field.type === "boolean"}
 						<div class="py-2 flex items-center pr-4">
-							<label class="relative inline-flex items-center cursor-pointer">
-								<input type="checkbox" id="inp-{field.key}" bind:checked={editRecord[field.key]} class="sr-only peer" />
-								<div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 dark:peer-focus:ring-primary/10 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-primary"></div>
-								<span class="ml-3 text-sm font-medium text-slate-600 dark:text-slate-400">{editRecord[field.key] ? "Ya" : "Tidak"}</span>
+							<label
+								class="relative inline-flex items-center cursor-pointer"
+							>
+								<input
+									type="checkbox"
+									id="inp-{field.key}"
+									bind:checked={editRecord[field.key]}
+									class="sr-only peer"
+								/>
+								<div
+									class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 dark:peer-focus:ring-primary/10 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-primary"
+								></div>
+								<span
+									class="ml-3 text-sm font-medium text-slate-600 dark:text-slate-400"
+									>{editRecord[field.key]
+										? "Ya"
+										: "Tidak"}</span
+								>
 							</label>
 						</div>
 					{:else if field.type === "textarea"}
-						<textarea id="inp-{field.key}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white resize-none" rows="3" bind:value={editRecord[field.key]} placeholder={field.placeholder || ""}></textarea>
+						<textarea
+							id="inp-{field.key}"
+							class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white resize-none"
+							rows="3"
+							bind:value={editRecord[field.key]}
+							placeholder={field.placeholder || ""}
+						></textarea>
 					{:else if field.type === "password"}
 						<div class="space-y-1.5">
-							<input id="inp-{field.key}" type="password" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white" bind:value={editRecord[field.key]} placeholder={field.placeholder || "Enter password"} />
-							{#if modalMode === 'edit'}
-								<p class="text-[10px] text-slate-500 ml-1">Kosongkan jika tidak ingin mengubah password.</p>
+							<input
+								id="inp-{field.key}"
+								type="password"
+								class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white"
+								bind:value={editRecord[field.key]}
+								placeholder={field.placeholder ||
+									"Enter password"}
+							/>
+							{#if modalMode === "edit"}
+								<p class="text-[10px] text-slate-500 ml-1">
+									Kosongkan jika tidak ingin mengubah
+									password.
+								</p>
 							{/if}
 						</div>
 					{:else if field.type === "date"}
-						<input id="inp-{field.key}" type="date" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white" bind:value={editRecord[field.key]} />
+						<input
+							id="inp-{field.key}"
+							type="date"
+							class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white"
+							bind:value={editRecord[field.key]}
+						/>
 					{:else if field.type === "time"}
-						<input id="inp-{field.key}" type="time" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white" bind:value={editRecord[field.key]} />
+						<input
+							id="inp-{field.key}"
+							type="time"
+							class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white"
+							bind:value={editRecord[field.key]}
+						/>
 					{:else if field.type === "datetime"}
-						<input id="inp-{field.key}" type="datetime-local" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white" bind:value={editRecord[field.key]} />
+						<input
+							id="inp-{field.key}"
+							type="datetime-local"
+							class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white"
+							bind:value={editRecord[field.key]}
+						/>
 					{:else if field.type === "number"}
-						<input id="inp-{field.key}" type="number" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white" bind:value={editRecord[field.key]} step="any" />
+						<input
+							id="inp-{field.key}"
+							type="number"
+							class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white"
+							bind:value={editRecord[field.key]}
+							step="any"
+						/>
 					{:else if field.type === "email"}
-						<input id="inp-{field.key}" type="email" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white" bind:value={editRecord[field.key]} placeholder={field.placeholder || "email@example.com"} />
+						<input
+							id="inp-{field.key}"
+							type="email"
+							class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white"
+							bind:value={editRecord[field.key]}
+							placeholder={field.placeholder ||
+								"email@example.com"}
+						/>
 					{:else if field.type === "fk"}
-						<select id="inp-{field.key}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white" value={editRecord[field.key] ?? ""} on:change={(e) => { editRecord[field.key] = e.target.value === '' ? null : e.target.value; }}>
+						<select
+							id="inp-{field.key}"
+							class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white"
+							value={editRecord[field.key] ?? ""}
+							on:change={(e) => {
+								editRecord[field.key] =
+									e.target.value === ""
+										? null
+										: e.target.value;
+							}}
+						>
 							<option value="">-- Pilih --</option>
 							{#if fkLookups[getCacheKey(field)]}
-								{#each fkLookups[getCacheKey(field)] as fkRow}<option value={fkRow.id}>{fkRow[field.fkLabel] || fkRow.id}</option>{/each}
-							{:else}<option value="" disabled>Loading...</option>{/if}
+								{#each fkLookups[getCacheKey(field)] as fkRow}<option
+										value={fkRow.id}
+										>{fkRow[field.fkLabel] ||
+											fkRow.id}</option
+									>{/each}
+							{:else}<option value="" disabled>Loading...</option
+								>{/if}
 						</select>
 					{:else if field.type === "m2m"}
-						<div class="flex flex-wrap gap-2 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 min-h-[100px]">
+						<div
+							class="flex flex-wrap gap-2 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 min-h-[100px]"
+						>
 							{#if fkLookups[getCacheKey(field)]}
 								{#each fkLookups[getCacheKey(field)] as fkRow}
-									{@const isSelected = (editRecord[field.key] || []).includes(fkRow.id)}
-									<button type="button" class="px-3 py-1.5 rounded-full text-xs font-bold transition-all border {isSelected ? 'bg-primary text-white border-primary shadow-md shadow-primary/20' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-primary/50'}" on:click={() => { const cur = editRecord[field.key] || []; editRecord[field.key] = isSelected ? cur.filter(id => id !== fkRow.id) : [...cur, fkRow.id]; }}>
-										<div class="flex items-center gap-1.5">{#if isSelected}<span class="material-symbols-outlined text-[14px]">check_circle</span>{/if}{fkRow[field.fkLabel] || fkRow.id}</div>
+									{@const isSelected = (
+										editRecord[field.key] || []
+									).includes(fkRow.id)}
+									<button
+										type="button"
+										class="px-3 py-1.5 rounded-full text-xs font-bold transition-all border {isSelected
+											? 'bg-primary text-white border-primary shadow-md shadow-primary/20'
+											: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-primary/50'}"
+										on:click={() => {
+											const cur =
+												editRecord[field.key] || [];
+											editRecord[field.key] = isSelected
+												? cur.filter(
+														(id) => id !== fkRow.id,
+													)
+												: [...cur, fkRow.id];
+										}}
+									>
+										<div class="flex items-center gap-1.5">
+											{#if isSelected}<span
+													class="material-symbols-outlined text-[14px]"
+													>check_circle</span
+												>{/if}{fkRow[field.fkLabel] ||
+												fkRow.id}
+										</div>
 									</button>
 								{/each}
-								{#if fkLookups[getCacheKey(field)].length === 0}<div class="w-full flex flex-col items-center justify-center text-slate-400 py-4"><span class="material-symbols-outlined text-4xl mb-2 opacity-20">group_off</span><p class="text-xs font-medium">No results found.</p></div>{/if}
-							{:else}<div class="w-full flex items-center justify-center py-4"><span class="material-symbols-outlined animate-spin text-primary">progress_activity</span></div>{/if}
+								{#if fkLookups[getCacheKey(field)].length === 0}<div
+										class="w-full flex flex-col items-center justify-center text-slate-400 py-4"
+									>
+										<span
+											class="material-symbols-outlined text-4xl mb-2 opacity-20"
+											>group_off</span
+										>
+										<p class="text-xs font-medium">
+											No results found.
+										</p>
+									</div>{/if}
+							{:else}<div
+									class="w-full flex items-center justify-center py-4"
+								>
+									<span
+										class="material-symbols-outlined animate-spin text-primary"
+										>progress_activity</span
+									>
+								</div>{/if}
 						</div>
 					{:else if field.type === "image"}
 						<div class="space-y-3">
 							{#if editRecord[field.key]}
-								<div class="relative w-32 h-32 rounded-xl border border-slate-200 overflow-hidden group bg-slate-50">
-									<img src={editRecord[field.key]} alt="Preview" class="w-full h-full object-cover" />
-									<button type="button" class="absolute inset-0 bg-red-500/80 text-white opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1" on:click={() => (editRecord[field.key] = null)}>
-										<span class="material-symbols-outlined">delete</span><span class="text-[10px] font-bold uppercase">Hapus</span>
+								<div
+									class="relative w-32 h-32 rounded-xl border border-slate-200 overflow-hidden group bg-slate-50"
+								>
+									<img
+										src={editRecord[field.key]}
+										alt="Preview"
+										class="w-full h-full object-cover"
+									/>
+									<button
+										type="button"
+										class="absolute inset-0 bg-red-500/80 text-white opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1"
+										on:click={() =>
+											(editRecord[field.key] = null)}
+									>
+										<span class="material-symbols-outlined"
+											>delete</span
+										><span
+											class="text-[10px] font-bold uppercase"
+											>Hapus</span
+										>
 									</button>
 								</div>
 							{:else if uploadingField === field.key}
-								<div class="w-full h-32 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 flex flex-col items-center justify-center gap-2">
-									<span class="material-symbols-outlined animate-spin text-primary">progress_activity</span>
-									<span class="text-xs font-bold text-primary uppercase">Mengunggah...</span>
+								<div
+									class="w-full h-32 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 flex flex-col items-center justify-center gap-2"
+								>
+									<span
+										class="material-symbols-outlined animate-spin text-primary"
+										>progress_activity</span
+									>
+									<span
+										class="text-xs font-bold text-primary uppercase"
+										>Mengunggah...</span
+									>
 								</div>
 							{:else}
-								<FileUpload label="Pilih Foto Profil" accept="image/*" on:file={(e) => handleImageUpload(field.key, e)} />
+								<FileUpload
+									label="Pilih Foto Profil"
+									accept="image/*"
+									on:file={(e) =>
+										handleImageUpload(field.key, e)}
+								/>
 							{/if}
-							<p class="text-[10px] text-slate-400 font-medium">Format: JPG, PNG. Max 5MB.</p>
+							<p class="text-[10px] text-slate-400 font-medium">
+								Format: JPG, PNG. Max 5MB.
+							</p>
 						</div>
 					{:else}
-						<input id="inp-{field.key}" type="text" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white" bind:value={editRecord[field.key]} maxlength={field.maxLength || undefined} placeholder={field.placeholder || ""} />
+						<input
+							id="inp-{field.key}"
+							type="text"
+							class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 rounded-lg text-sm transition-all focus:outline-none w-full text-slate-900 dark:text-white"
+							bind:value={editRecord[field.key]}
+							maxlength={field.maxLength || undefined}
+							placeholder={field.placeholder || ""}
+						/>
 					{/if}
 				</div>
 			{/each}
@@ -866,155 +1174,323 @@
 	<!-- ── CHILD TABLE TABS ────────────────────────────────────────────── -->
 	{#each childDefs as def}
 		{#if activeTab === def.childTable}
-			{@const childFields = getChildModalFields(def.childTable, def.fkKey)}
+			{@const childFields = getChildModalFields(
+				def.childTable,
+				def.fkKey,
+			)}
 			{@const rows = childRecords[def.childTable] || []}
 			<div class="space-y-4">
 				<!-- Header row -->
 				<div class="flex items-center justify-between">
-					<p class="text-sm font-bold text-slate-700 dark:text-slate-300">
-						{rows.length} record{rows.length !== 1 ? 's' : ''}
+					<p
+						class="text-sm font-bold text-slate-700 dark:text-slate-300"
+					>
+						{rows.length} record{rows.length !== 1 ? "s" : ""}
 					</p>
 					<button
 						type="button"
 						class="px-3 py-1.5 bg-primary text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow shadow-primary/30 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all"
 						on:click={() => addChildRow(def.childTable)}
 					>
-						<span class="material-symbols-outlined text-[15px]">add</span>
+						<span class="material-symbols-outlined text-[15px]"
+							>add</span
+						>
 						Tambah Baris
 					</button>
 				</div>
 
 				{#if rows.length === 0}
-					<div class="flex flex-col items-center justify-center py-12 text-slate-400 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl">
-						<span class="material-symbols-outlined text-4xl mb-2 opacity-30">table_rows</span>
-						<p class="text-sm font-bold">Belum ada data {def.label}</p>
-						<p class="text-xs mt-1">Klik "Tambah Baris" untuk menambahkan record baru</p>
+					<div
+						class="flex flex-col items-center justify-center py-12 text-slate-400 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl"
+					>
+						<span
+							class="material-symbols-outlined text-4xl mb-2 opacity-30"
+							>table_rows</span
+						>
+						<p class="text-sm font-bold">
+							Belum ada data {def.label}
+						</p>
+						<p class="text-xs mt-1">
+							Klik "Tambah Baris" untuk menambahkan record baru
+						</p>
 					</div>
 				{:else}
 					<!-- Scrollable table of child rows -->
-					<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+					<div
+						class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700"
+					>
 						<table class="w-full text-sm">
 							<thead>
-								<tr class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+								<tr
+									class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700"
+								>
 									{#each childFields as cf}
-										<th class="px-4 py-3 text-left text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wide whitespace-nowrap">
-											{cf.label}{#if cf.required}<span class="text-red-500 ml-0.5">*</span>{/if}
+										<th
+											class="px-4 py-3 text-left text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wide whitespace-nowrap"
+										>
+											{cf.label}{#if cf.required}<span
+													class="text-red-500 ml-0.5"
+													>*</span
+												>{/if}
 										</th>
 									{/each}
 									<th class="px-4 py-3 w-12"></th>
 								</tr>
 							</thead>
-							<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+							<tbody
+								class="divide-y divide-slate-100 dark:divide-slate-800"
+							>
 								{#each rows as row, rowIdx}
-									<tr class="bg-white dark:bg-slate-900 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+									<tr
+										class="bg-white dark:bg-slate-900 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
+									>
 										{#each childFields as cf}
 											<td class="px-3 py-2">
-												{#if cf.type === 'select'}
+												{#if cf.type === "select"}
 													<select
 														class="w-full min-w-[120px] px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:border-primary/50 focus:ring-2 focus:ring-primary/10 outline-none"
-														value={row[cf.key] ?? ''}
-														on:change={(e) => handleChildSelectChange(def.childTable, rowIdx, cf, e)}
+														value={row[cf.key] ??
+															""}
+														on:change={(e) =>
+															handleChildSelectChange(
+																def.childTable,
+																rowIdx,
+																cf,
+																e,
+															)}
 													>
-														<option value="">-- Pilih --</option>
+														<option value=""
+															>-- Pilih --</option
+														>
 														{#each cf.options || [] as opt}
-															<option value={getOptionValue(opt)}>{getOptionLabel(opt)}</option>
+															<option
+																value={getOptionValue(
+																	opt,
+																)}
+																>{getOptionLabel(
+																	opt,
+																)}</option
+															>
 														{/each}
 													</select>
-												{:else if cf.type === 'fk'}
+												{:else if cf.type === "fk"}
 													<select
 														class="w-full min-w-[160px] px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:border-primary/50 focus:ring-2 focus:ring-primary/10 outline-none"
-														value={row[cf.key] ?? ''}
+														value={row[cf.key] ??
+															""}
 														on:change={(e) => {
-															const arr = [...(childRecords[def.childTable] || [])];
-															arr[rowIdx] = { ...arr[rowIdx], [cf.key]: e.target.value || null };
-															childRecords[def.childTable] = arr;
-															childRecords = childRecords;
+															const arr = [
+																...(childRecords[
+																	def
+																		.childTable
+																] || []),
+															];
+															arr[rowIdx] = {
+																...arr[rowIdx],
+																[cf.key]:
+																	e.target
+																		.value ||
+																	null,
+															};
+															childRecords[
+																def.childTable
+															] = arr;
+															childRecords =
+																childRecords;
 														}}
 													>
-														<option value="">-- Pilih --</option>
+														<option value=""
+															>-- Pilih --</option
+														>
 														{#if fkLookups[getCacheKey(cf)]}
 															{#each fkLookups[getCacheKey(cf)] as fkRow}
-																<option value={fkRow.id}>{fkRow[cf.fkLabel] || fkRow.id}</option>
+																<option
+																	value={fkRow.id}
+																	>{fkRow[
+																		cf
+																			.fkLabel
+																	] ||
+																		fkRow.id}</option
+																>
 															{/each}
 														{:else}
-															<option disabled>Loading…</option>
+															<option disabled
+																>Loading…</option
+															>
 														{/if}
 													</select>
-												{:else if cf.type === 'boolean'}
-													<label class="flex items-center gap-2 cursor-pointer">
+												{:else if cf.type === "boolean"}
+													<label
+														class="flex items-center gap-2 cursor-pointer"
+													>
 														<input
 															type="checkbox"
-															checked={row[cf.key] === true || row[cf.key] === 'true'}
+															checked={row[
+																cf.key
+															] === true ||
+																row[cf.key] ===
+																	"true"}
 															on:change={(e) => {
-																const arr = [...(childRecords[def.childTable] || [])];
-																arr[rowIdx] = { ...arr[rowIdx], [cf.key]: e.target.checked };
-																childRecords[def.childTable] = arr;
-																childRecords = childRecords;
+																const arr = [
+																	...(childRecords[
+																		def
+																			.childTable
+																	] || []),
+																];
+																arr[rowIdx] = {
+																	...arr[
+																		rowIdx
+																	],
+																	[cf.key]:
+																		e.target
+																			.checked,
+																};
+																childRecords[
+																	def.childTable
+																] = arr;
+																childRecords =
+																	childRecords;
 															}}
 															class="w-4 h-4 accent-primary"
 														/>
-														<span class="text-xs text-slate-600 dark:text-slate-400">{row[cf.key] ? 'Ya' : 'Tidak'}</span>
+														<span
+															class="text-xs text-slate-600 dark:text-slate-400"
+															>{row[cf.key]
+																? "Ya"
+																: "Tidak"}</span
+														>
 													</label>
-												{:else if cf.type === 'number'}
+												{:else if cf.type === "number"}
 													<input
 														type="number"
 														class="w-full min-w-[100px] px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:border-primary/50 focus:ring-2 focus:ring-primary/10 outline-none"
-														value={row[cf.key] ?? ''}
+														value={row[cf.key] ??
+															""}
 														step="any"
 														on:input={(e) => {
-															const arr = [...(childRecords[def.childTable] || [])];
-															arr[rowIdx] = { ...arr[rowIdx], [cf.key]: e.target.value };
-															childRecords[def.childTable] = arr;
-															childRecords = childRecords;
+															const arr = [
+																...(childRecords[
+																	def
+																		.childTable
+																] || []),
+															];
+															arr[rowIdx] = {
+																...arr[rowIdx],
+																[cf.key]:
+																	e.target
+																		.value,
+															};
+															childRecords[
+																def.childTable
+															] = arr;
+															childRecords =
+																childRecords;
 														}}
 													/>
-												{:else if cf.type === 'date'}
+												{:else if cf.type === "date"}
 													<input
 														type="date"
 														class="w-full min-w-[140px] px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:border-primary/50 focus:ring-2 focus:ring-primary/10 outline-none"
-														value={row[cf.key] ?? ''}
+														value={row[cf.key] ??
+															""}
 														on:change={(e) => {
-															const arr = [...(childRecords[def.childTable] || [])];
-															arr[rowIdx] = { ...arr[rowIdx], [cf.key]: e.target.value };
-															childRecords[def.childTable] = arr;
-															childRecords = childRecords;
+															const arr = [
+																...(childRecords[
+																	def
+																		.childTable
+																] || []),
+															];
+															arr[rowIdx] = {
+																...arr[rowIdx],
+																[cf.key]:
+																	e.target
+																		.value,
+															};
+															childRecords[
+																def.childTable
+															] = arr;
+															childRecords =
+																childRecords;
 														}}
 													/>
-												{:else if cf.type === 'time'}
+												{:else if cf.type === "time"}
 													<input
 														type="time"
 														class="w-full min-w-[120px] px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:border-primary/50 focus:ring-2 focus:ring-primary/10 outline-none"
-														value={row[cf.key] ?? ''}
+														value={row[cf.key] ??
+															""}
 														on:change={(e) => {
-															const arr = [...(childRecords[def.childTable] || [])];
-															arr[rowIdx] = { ...arr[rowIdx], [cf.key]: e.target.value };
-															childRecords[def.childTable] = arr;
-															childRecords = childRecords;
+															const arr = [
+																...(childRecords[
+																	def
+																		.childTable
+																] || []),
+															];
+															arr[rowIdx] = {
+																...arr[rowIdx],
+																[cf.key]:
+																	e.target
+																		.value,
+															};
+															childRecords[
+																def.childTable
+															] = arr;
+															childRecords =
+																childRecords;
 														}}
 													/>
-												{:else if cf.type === 'datetime'}
+												{:else if cf.type === "datetime"}
 													<input
 														type="datetime-local"
 														class="w-full min-w-[180px] px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:border-primary/50 focus:ring-2 focus:ring-primary/10 outline-none"
-														value={row[cf.key] ?? ''}
+														value={row[cf.key] ??
+															""}
 														on:change={(e) => {
-															const arr = [...(childRecords[def.childTable] || [])];
-															arr[rowIdx] = { ...arr[rowIdx], [cf.key]: e.target.value };
-															childRecords[def.childTable] = arr;
-															childRecords = childRecords;
+															const arr = [
+																...(childRecords[
+																	def
+																		.childTable
+																] || []),
+															];
+															arr[rowIdx] = {
+																...arr[rowIdx],
+																[cf.key]:
+																	e.target
+																		.value,
+															};
+															childRecords[
+																def.childTable
+															] = arr;
+															childRecords =
+																childRecords;
 														}}
 													/>
 												{:else}
 													<input
 														type="text"
 														class="w-full min-w-[120px] px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:border-primary/50 focus:ring-2 focus:ring-primary/10 outline-none"
-														value={row[cf.key] ?? ''}
-														maxlength={cf.maxLength || undefined}
+														value={row[cf.key] ??
+															""}
+														maxlength={cf.maxLength ||
+															undefined}
 														on:input={(e) => {
-															const arr = [...(childRecords[def.childTable] || [])];
-															arr[rowIdx] = { ...arr[rowIdx], [cf.key]: e.target.value };
-															childRecords[def.childTable] = arr;
-															childRecords = childRecords;
+															const arr = [
+																...(childRecords[
+																	def
+																		.childTable
+																] || []),
+															];
+															arr[rowIdx] = {
+																...arr[rowIdx],
+																[cf.key]:
+																	e.target
+																		.value,
+															};
+															childRecords[
+																def.childTable
+															] = arr;
+															childRecords =
+																childRecords;
 														}}
 													/>
 												{/if}
@@ -1025,9 +1501,16 @@
 											<button
 												type="button"
 												class="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
-												on:click={() => deleteChildRow(def.childTable, rowIdx)}
+												on:click={() =>
+													deleteChildRow(
+														def.childTable,
+														rowIdx,
+													)}
 											>
-												<span class="material-symbols-outlined text-[18px]">delete</span>
+												<span
+													class="material-symbols-outlined text-[18px]"
+													>delete</span
+												>
 											</button>
 										</td>
 									</tr>
@@ -1041,12 +1524,21 @@
 	{/each}
 
 	<div slot="footer">
-		<button class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg font-bold text-sm transition-colors" on:click={() => (showModal = false)}>
+		<button
+			class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg font-bold text-sm transition-colors"
+			on:click={() => (showModal = false)}
+		>
 			Batal
 		</button>
-		<button class="px-4 py-2 bg-primary text-white rounded-lg font-bold text-sm shadow-lg shadow-primary/30 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed" on:click={handleSave} disabled={saving}>
+		<button
+			class="px-4 py-2 bg-primary text-white rounded-lg font-bold text-sm shadow-lg shadow-primary/30 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+			on:click={handleSave}
+			disabled={saving}
+		>
 			{#if saving}
-				<span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+				<span class="material-symbols-outlined animate-spin text-[18px]"
+					>progress_activity</span
+				>
 			{/if}
 			{modalMode === "create" ? "Tambah" : "Simpan"}
 		</button>
@@ -1056,28 +1548,50 @@
 <!-- Delete All Confirmation -->
 <AdminModal bind:show={showDeleteAllConfirm} title="Konfirmasi Hapus Semua">
 	<div class="flex items-start gap-4">
-		<div class="size-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
-			<span class="material-symbols-outlined text-red-600 dark:text-red-400">delete_sweep</span>
+		<div
+			class="size-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0"
+		>
+			<span
+				class="material-symbols-outlined text-red-600 dark:text-red-400"
+				>delete_sweep</span
+			>
 		</div>
 		<div>
-			<h4 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Hapus Semua Data?</h4>
+			<h4 class="text-lg font-bold text-slate-900 dark:text-white mb-1">
+				Hapus Semua Data?
+			</h4>
 			<p class="text-slate-500 dark:text-slate-400 text-sm">
-				Anda akan menghapus **seluruh** data pada tabel <span class="font-bold text-slate-900 dark:text-white">{tableConfig?.label || tableName}</span> ({total} record).
-				Tindakan ini bersifat permanen dan tidak dapat dibatalkan.
+				Anda akan menghapus **seluruh** data pada tabel <span
+					class="font-bold text-slate-900 dark:text-white"
+					>{tableConfig?.label || tableName}</span
+				>
+				({total} record). Tindakan ini bersifat permanen dan tidak dapat
+				dibatalkan.
 			</p>
 		</div>
 	</div>
-	
+
 	<div slot="footer">
-		<button class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg font-bold text-sm transition-colors" on:click={() => (showDeleteAllConfirm = false)}>
+		<button
+			class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg font-bold text-sm transition-colors"
+			on:click={() => (showDeleteAllConfirm = false)}
+		>
 			Batal
 		</button>
-		<button class="px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-sm shadow-lg shadow-red-600/30 hover:shadow-red-600/40 hover:-translate-y-0.5 transition-all flex items-center gap-2 disabled:opacity-50" on:click={handleDeleteAll} disabled={deletingAll}>
+		<button
+			class="px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-sm shadow-lg shadow-red-600/30 hover:shadow-red-600/40 hover:-translate-y-0.5 transition-all flex items-center gap-2 disabled:opacity-50"
+			on:click={handleDeleteAll}
+			disabled={deletingAll}
+		>
 			{#if deletingAll}
-				<span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+				<span class="material-symbols-outlined animate-spin text-[18px]"
+					>progress_activity</span
+				>
 				Menghapus...
 			{:else}
-				<span class="material-symbols-outlined text-[18px]">delete_forever</span>
+				<span class="material-symbols-outlined text-[18px]"
+					>delete_forever</span
+				>
 				Ya, Hapus Semua
 			{/if}
 		</button>
@@ -1087,23 +1601,37 @@
 <!-- Delete Confirmation -->
 <AdminModal bind:show={showDeleteConfirm} title="Konfirmasi Hapus">
 	<div class="flex items-start gap-4">
-		<div class="size-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
-			<span class="material-symbols-outlined text-red-600 dark:text-red-400">warning</span>
+		<div
+			class="size-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0"
+		>
+			<span
+				class="material-symbols-outlined text-red-600 dark:text-red-400"
+				>warning</span
+			>
 		</div>
 		<div>
-			<h4 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Hapus Data?</h4>
+			<h4 class="text-lg font-bold text-slate-900 dark:text-white mb-1">
+				Hapus Data?
+			</h4>
 			<p class="text-slate-500 dark:text-slate-400 text-sm">
-				Apakah Anda yakin ingin menghapus data ini? Tindakan ini tidak dapat
-				dibatalkan dan semua data yang terhubung dapat ikut terhapus atau kehilangan relasi.
+				Apakah Anda yakin ingin menghapus data ini? Tindakan ini tidak
+				dapat dibatalkan dan semua data yang terhubung dapat ikut
+				terhapus atau kehilangan relasi.
 			</p>
 		</div>
 	</div>
-	
+
 	<div slot="footer">
-		<button class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg font-bold text-sm transition-colors" on:click={() => (showDeleteConfirm = false)}>
+		<button
+			class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg font-bold text-sm transition-colors"
+			on:click={() => (showDeleteConfirm = false)}
+		>
 			Batal
 		</button>
-		<button class="px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-sm shadow-lg shadow-red-600/30 hover:shadow-red-600/40 hover:-translate-y-0.5 transition-all flex items-center gap-2" on:click={handleDelete}>
+		<button
+			class="px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-sm shadow-lg shadow-red-600/30 hover:shadow-red-600/40 hover:-translate-y-0.5 transition-all flex items-center gap-2"
+			on:click={handleDelete}
+		>
 			<span class="material-symbols-outlined text-[18px]">delete</span>
 			Ya, Hapus
 		</button>

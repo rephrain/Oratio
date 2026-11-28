@@ -135,8 +135,8 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
         label: "Shift Dokter"
       },
       {
-        childTable: "dokter-suster",
-        fkKey: "dokter_id",
+        childTable: "doctor-suster",
+        fkKey: "doctor_id",
         label: "Suster Pendamping"
       },
       {

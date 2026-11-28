@@ -136,7 +136,10 @@ export async function GET({ params, url }) {
 
 	// Build filters from remaining searchParams
 	const filters = [];
-	const skipParams = ['page', 'limit', 'offset', 'all', 'q', 'doctor_id'];
+	const skipParams = ['page', 'limit', 'offset', 'all', 'q'];
+	if (params.table === 'items') {
+		skipParams.push('doctor_id');
+	}
 
 	// Filter items by doctor_id via doctor_items junction table
 	const doctorIdParam = url.searchParams.get('doctor_id');

@@ -727,15 +727,36 @@ export async function generatePatientProfilePdf(data) {
 
 export async function generateSoapFormPdf(data) {
     if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
-    const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], origin, rxText } = data;
+    const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], rxText } = data;
     const logo = getLogoBase64();
     const sysRef = `ORATIO-CLINIC-ENC-${encounter.id}`;
+
+    // Inline SVG icon set (stroke-based, 24x24 viewBox, currentColor) — same set
+    // used in generatePatientProfilePdf.js, kept in sync for visual consistency
+    // across documents. Rendered as raw SVG rather than an icon font: icon fonts
+    // race against Puppeteer's paint/print timing and can silently fall back to
+    // ligature text (e.g. "medication", "stethoscope"). Inline SVG paints
+    // deterministically every time and lets size/color be set with normal CSS.
+    const ICONS = {
+        person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6.5 7-6.5s7 2.9 7 6.5"/>',
+        personSearch: '<circle cx="9.5" cy="7" r="3.2"/><path d="M3.5 19c0-3.3 2.7-5.8 6-5.8 1 0 2 .2 2.8.7"/><circle cx="16.5" cy="16.5" r="3"/><path d="m19.5 19.5 2 2"/>',
+        pulse: '<path d="M3 12h4l2 6 4-16 2 10h6"/>',
+        stethoscope: '<path d="M5 3v6a4 4 0 0 0 8 0V3"/><path d="M9 13v2a5 5 0 0 0 10 0v-2.5"/><circle cx="19" cy="8.5" r="2"/><path d="M5 3H3.5M9 3H7.5"/>',
+        assessment: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m19 19-4-4"/><path d="m8 10.5 1.6 1.8L13.5 8"/>',
+        clipboard: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><rect x="8.5" y="2.5" width="7" height="4" rx="1.2"/><path d="m8.5 12.5 2 2 4.5-4.5"/><path d="M8.5 17h6"/>',
+        note: '<path d="M5.5 4h9L18 7.5V19a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M14.5 4v3.5H18"/><path d="m9 14 1.6-4 2 3 1.4-2"/>',
+        medical: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 8v8M8 12h8"/>',
+        share: '<circle cx="18" cy="5.5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="18.5" r="2.3"/><path d="m8.1 10.8 7.8-4.2M8.1 13.2l7.8 4.2"/>',
+        pill: '<rect x="3.5" y="3.5" width="17" height="17" rx="5" transform="rotate(45 12 12)"/><path d="M8 12h8"/>',
+    };
+    const icon = (name, { size = 14, color = 'currentColor', strokeWidth = 1.8 } = {}) =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;flex-shrink:0;">${ICONS[name] || ''}</svg>`;
 
     // Table rows
     let rxHtml = "";
     if (prescriptions.length > 0) {
         prescriptions.forEach((r, i) => {
-            const bg = i % 2 !== 0 ? ' bg-slate-50/50' : ' bg-white';
+            const bg = i % 2 !== 0 ? ' bg-slate-50' : ' bg-white';
             rxHtml += `
             <tr class="${bg}">
                 <td class="px-5 py-3 font-semibold text-secondary">
@@ -752,7 +773,7 @@ export async function generateSoapFormPdf(data) {
     } else if (rxText) {
         rxHtml = `
         <tr class="bg-white">
-            <td colspan="4" class="px-5 py-6 text-xs text-slate-600 whitespace-pre-wrap">${fmt(rxText)}</td>
+            <td colspan="4" class="px-5 py-6 text-xs text-slate-600" style="white-space:pre-wrap;">${fmt(rxText)}</td>
         </tr>`;
     } else {
         rxHtml = `
@@ -764,7 +785,7 @@ export async function generateSoapFormPdf(data) {
     let itemsHtml = "";
     if (items.length > 0) {
         items.forEach((it, i) => {
-            const bg = i % 2 !== 0 ? ' bg-slate-50/50' : ' bg-white';
+            const bg = i % 2 !== 0 ? ' bg-slate-50' : ' bg-white';
             itemsHtml += `
             <tr class="${bg}">
                 <td class="px-5 py-3 text-xs text-secondary font-medium">${fmt(it.item_name || (it.item && it.item.name))}</td>
@@ -778,29 +799,36 @@ export async function generateSoapFormPdf(data) {
         referrals.forEach((ref, i) => {
             const border = i > 0 ? ' border-t border-slate-100' : '';
             referralsHtml += `
-            <div class="py-3 ${border} flex justify-between items-start gap-4">
+            <div class="py-3${border} flex justify-between items-start gap-4">
                 <div>
                     <span class="text-[10px] font-bold text-slate-700 block mb-1">${fmt(ref.doctor_name || ref.doctor_code)}</span>
                     <span class="text-[9px] text-slate-500">${fmt(ref.note)}</span>
                 </div>
-                <div class="text-[9px] font-mono whitespace-nowrap text-right shrink-0 mt-0.5">
+                <div class="mono text-[9px] text-right shrink-0 mt-0.5" style="white-space:nowrap;">
                     ${fmtDate(ref.referral_date)}
                 </div>
             </div>`;
         });
     }
 
-    const renderSoapSection = (title, content, icon) => {
+    const renderSoapSection = (title, content, iconName) => {
         if (!content) return '';
         return `
         <div class="mb-5 avoid-break">
             <div class="flex items-center gap-2 mb-2 pb-1 border-b border-slate-100">
-                <span class="material-symbols-outlined text-[#B08D57] text-[16px]">${icon}</span>
+                ${icon(iconName, { size: 13, color: '#B08D57', strokeWidth: 1.7 })}
                 <span class="text-[10px] font-bold text-slate-700 uppercase tracking-widest">${title}</span>
             </div>
-            <div class="text-[11px] leading-relaxed text-slate-800 whitespace-pre-wrap">${content}</div>
+            <div class="text-[11px] leading-relaxed text-slate-800" style="white-space:pre-wrap;">${content}</div>
         </div>`;
     };
+
+    // If the prescriptions table is short, keep it glued to the footer so a
+    // near-page-boundary table doesn't strand the footer alone on a mostly-blank
+    // trailing page. Longer tables are left free to paginate naturally (with the
+    // table header repeating), since forcing a large block to avoid breaking
+    // would just move the overflow problem earlier.
+    const keepRxWithFooter = prescriptions.length <= 4;
 
     const htmlBody = `<!DOCTYPE html>
 <html class="light" lang="en">
@@ -808,41 +836,13 @@ export async function generateSoapFormPdf(data) {
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Encounter Record — ${fmt(encounter.id)}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300..500,0..1&display=swap" rel="stylesheet"/>
-    <script id="tailwind-config">
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        ink:    "#0E1523",
-                        slate:  "#1E2D40",
-                        gold:   "#B08D57",
-                        "gold-light": "#E8D5A8"
-                    },
-                    fontFamily: {
-                        head: ["Sora", "sans-serif"],
-                        body: ["Sora", "sans-serif"],
-                        mono: ['"DM Mono"', "monospace"],
-                        serif: ["Lora", "serif"],
-                    }
-                }
-            }
-        }
-    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Mono:wght@500&family=Lora:ital@0;1&display=swap" rel="stylesheet"/>
     <style>
-        * { -webkit-font-smoothing: antialiased; }
-        body { font-family: 'Sora', sans-serif; }
-        .material-symbols-outlined {
-            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
-            vertical-align: middle;
-            font-size:1rem;
-            line-height: 1;
-        }
+        * { box-sizing: border-box; -webkit-font-smoothing: antialiased; margin: 0; padding: 0; }
+        body { font-family: 'Sora', sans-serif; background: #fff; color: #0E1523; }
         .mono { font-family: 'DM Mono', monospace; letter-spacing: -0.01em; }
         .field-label {
-            font-size:7.5px;
+            font-size: 7.5px;
             font-weight: 600;
             letter-spacing: 0.12em;
             text-transform: uppercase;
@@ -851,7 +851,7 @@ export async function generateSoapFormPdf(data) {
             display: block;
         }
         .field-value {
-            font-size:11px;
+            font-size: 11px;
             font-weight: 600;
             color: #0E1523;
             line-height: 1.4;
@@ -861,7 +861,7 @@ export async function generateSoapFormPdf(data) {
             background: linear-gradient(90deg, #B08D57 0%, #E8D5A8 50%, transparent 100%);
         }
         .header-pattern {
-            background-image: 
+            background-image:
                 radial-gradient(circle at 20% 50%, rgba(176,141,87,0.08) 0%, transparent 50%),
                 radial-gradient(circle at 80% 20%, rgba(255,255,255,0.03) 0%, transparent 40%);
         }
@@ -869,13 +869,67 @@ export async function generateSoapFormPdf(data) {
             font-family: 'Lora', serif;
             font-style: italic;
             color: #0E1523;
-            opacity: 0.03;
-            font-size:42px;
+            opacity: 0.035;
+            font-size: 42px;
             font-weight: 400;
             pointer-events: none;
             user-select: none;
             white-space: nowrap;
         }
+        .px-10 { padding-left: 40px; padding-right: 40px; }
+        .px-5 { padding-left: 20px; padding-right: 20px; }
+        .px-4 { padding-left: 16px; padding-right: 16px; }
+        .py-7 { padding-top: 28px; padding-bottom: 28px; }
+        .pt-7 { padding-top: 22px; }
+        .pb-12 { padding-bottom: 20px; }
+        .pt-4 { padding-top: 16px; }
+        .py-3 { padding-top: 12px; padding-bottom: 12px; }
+        .py-6 { padding-top: 24px; padding-bottom: 24px; }
+        .mb-5 { margin-bottom: 20px; } .mb-2 { margin-bottom: 8px; } .mb-1 { margin-bottom: 4px; }
+        .mt-1 { margin-top: 4px; } .mt-6 { margin-top: 24px; } .mt-0\.5 { margin-top: 2px; }
+        .pb-1 { padding-bottom: 4px; }
+        .space-y-7 > * + * { margin-top: 22px; }
+        .space-y-2 > * + * { margin-top: 8px; }
+        .gap-2 { gap: 8px; } .gap-4 { gap: 16px; } .gap-6 { gap: 24px; }
+        .flex { display: flex; }
+        .grid { display: grid; }
+        .grid-cols-2 { grid-template-columns: 1fr 1fr; }
+        .items-center { align-items: center; }
+        .items-stretch { align-items: stretch; }
+        .items-start { align-items: flex-start; }
+        .items-end { align-items: flex-end; }
+        .justify-between { justify-content: space-between; }
+        .justify-center { justify-content: center; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .inline-block { display: inline-block; }
+        .shrink-0 { flex-shrink: 0; }
+        .rounded-full { border-radius: 9999px; }
+        .w-1\.5 { width: 6px; } .h-1\.5 { height: 6px; }
+        .bg-blue-500 { background: #3B82F6; }
+        .bg-white { background: #fff; }
+        .bg-slate-50 { background: #F8FAFC; }
+        .border { border: 1px solid #E2E8F0; }
+        .border-b { border-bottom: 1px solid; }
+        .border-t { border-top: 1px solid; }
+        .border-slate-100 { border-color: #F1F5F9; }
+        .text-slate-500 { color: #64748B; } .text-slate-700 { color: #334155; }
+        .text-secondary { color: #1E2D40; }
+        .text-blue-600 { color: #2563EB; }
+        .text-emerald-600 { color: #059669; }
+        .font-bold { font-weight: 700; } .font-semibold { font-weight: 600; } .font-medium { font-weight: 500; }
+        .uppercase { text-transform: uppercase; } .tracking-widest { letter-spacing: 0.1em; }
+        .text-xs { font-size: 12px; } .italic { font-style: italic; }
+        .block { display: block; }
+        span[class*="text-[7px]"] { font-size: 7px; }
+        span[class*="text-[9px]"] { font-size: 9px; }
+        span[class*="text-[10px]"], div[class*="text-[10px]"] { font-size: 10px; }
+        span[class*="text-[11px]"], div[class*="text-[11px]"] { font-size: 11px; }
+        td[class*="text-[10px]"] { font-size: 10px; }
+        .leading-relaxed { line-height: 1.6; }
+        table { border-collapse: collapse; width: 100%; }
+        .w-full { width: 100%; }
+        .avoid-break { break-inside: avoid; page-break-inside: avoid; }
         @media print {
             body { background: white !important; margin: 0; padding: 0;
                    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -884,10 +938,10 @@ export async function generateSoapFormPdf(data) {
         }
     </style>
 </head>
-<body class="bg-white font-body text-ink antialiased">
+<body class="antialiased">
     <!-- Header -->
     <div class="avoid-break" style="background: linear-gradient(135deg, #0E1523 0%, #1A2740 55%, #162030 100%); margin-bottom: 0;">
-        <div class="header-pattern px-10 py-7 flex justify-between items-stretch gap-8">
+        <div class="header-pattern px-10 py-7 flex justify-between items-stretch gap-6">
             <div class="flex items-center gap-6">
                 <div style="background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12); border-radius:14px; padding:10px; width:68px; height:68px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                     <img alt="Logo" style="max-width:100%; max-height:100%; object-fit:contain;" src="${logo}"/>
@@ -895,7 +949,7 @@ export async function generateSoapFormPdf(data) {
                 <div style="width:1px; height:52px; background:linear-gradient(180deg, transparent, #B08D57 40%, #B08D57 60%, transparent); flex-shrink:0;"></div>
                 <div>
                     <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
-                        <h1 style="font-family:'Sora',sans-serif; font-size:19.4px; font-weight:800; color:#FFFFFF; letter-spacing:-0.03em; line-height:1;">Clinical Encounter Record</h1>
+                        <h1 style="font-family:'Sora',sans-serif; font-size:19.4px; font-weight:800; color:#FFFFFF; letter-spacing:-0.01em; line-height:1;">Clinical Encounter Record</h1>
                     </div>
                     <div style="display:flex; align-items:center; gap:16px;">
                         <span style="font-family:'DM Mono',monospace; font-size:9.2px; color:rgba(255,255,255,0.45); letter-spacing:0.05em;">
@@ -920,17 +974,21 @@ export async function generateSoapFormPdf(data) {
 
     <!-- MAIN CONTENT -->
     <div class="px-10 pt-7 space-y-7 pb-12" style="position:relative;">
-        <div class="watermark" style="position:absolute; top:60px; right:30px; transform:rotate(-12deg); z-index:0;">${encounter.id}</div>
+        <div class="watermark" style="position:absolute; top:180px; left:50%; transform:translateX(-50%) rotate(-8deg); z-index:0; text-align:center;">${encounter.id}</div>
 
         <!-- Identity Bar -->
         <div class="grid grid-cols-2 gap-6 avoid-break" style="position:relative; z-index:1;">
             <div style="border:1px solid #E2E8F0; border-radius:10px; padding:14px; background:#FAFBFD;">
-                <span class="field-label flex justify-between">Patient <span class="material-symbols-outlined text-[12px] text-slate-300">person</span></span>
+                <span class="field-label" style="display:flex; justify-content:space-between; align-items:center;">
+                    Patient ${icon('person', { size: 12, color: '#CBD5E1', strokeWidth: 1.8 })}
+                </span>
                 <div class="field-value">${fmt(patient.nama_lengkap)}</div>
                 <div class="mono text-[9px] text-slate-500 mt-1">${fmt(patient.id)} | ${fmtGender(patient.gender)} | ${calculateAge(patient.birth_date)} yrs</div>
             </div>
             <div style="border:1px solid #E2E8F0; border-radius:10px; padding:14px; background:#FAFBFD;">
-                <span class="field-label flex justify-between">Attending Doctor <span class="material-symbols-outlined text-[12px] text-slate-300">stethoscope</span></span>
+                <span class="field-label" style="display:flex; justify-content:space-between; align-items:center;">
+                    Attending Doctor ${icon('stethoscope', { size: 12, color: '#CBD5E1', strokeWidth: 1.8 })}
+                </span>
                 <div class="field-value">${fmt(doctor.name)}</div>
                 <div class="mono text-[9px] text-slate-500 mt-1">${fmt(doctor.doctor_code)}</div>
             </div>
@@ -939,48 +997,49 @@ export async function generateSoapFormPdf(data) {
         <div class="divider-gold avoid-break" style="position:relative; z-index:1;"></div>
 
         <!-- SOAP Notes -->
-        <div class="avoid-break space-y-2" style="position:relative; z-index:1;">
-            ${renderSoapSection('Subjective', encounter.subjective, 'person_search')}
-            ${renderSoapSection('Objective', encounter.objective, 'monitor_heart')}
-            ${renderSoapSection('Assessment', encounter.assessment, 'medical_information')}
-            ${renderSoapSection('Plan', encounter.plan, 'assignment')}
-            ${renderSoapSection('Keterangan Tambahan', encounter.keterangan, 'note_alt')}
+        <div class="space-y-2" style="position:relative; z-index:1;">
+            ${renderSoapSection('Subjective', encounter.subjective, 'personSearch')}
+            ${renderSoapSection('Objective', encounter.objective, 'pulse')}
+            ${renderSoapSection('Assessment', encounter.assessment, 'assessment')}
+            ${renderSoapSection('Plan', encounter.plan, 'clipboard')}
+            ${renderSoapSection('Keterangan Tambahan', encounter.keterangan, 'note')}
         </div>
 
         <!-- Procedures/Items & Referrals Grid -->
         ${(itemsHtml || referralsHtml) ? `
-        <div class="grid grid-cols-2 gap-6 avoid-break pt-4" style="position:relative; z-index:1;">
+        <div class="grid grid-cols-2 gap-6 avoid-break pt-4" style="position:relative; z-index:1; align-items:stretch;">
             <!-- Actions / Items -->
             ${itemsHtml ? `
-            <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden;">
+            <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden; display:flex; flex-direction:column;">
                 <div style="background:#F4F6F9; border-bottom:1px solid #E2E8F0; padding:10px 14px; display:flex; align-items:center; gap:6px;">
-                    <span class="material-symbols-outlined text-slate-500 text-[14px]">medical_services</span>
+                    ${icon('medical', { size: 13, color: '#64748B', strokeWidth: 1.7 })}
                     <span class="field-label" style="margin:0;">Procedures / Items</span>
                 </div>
-                <table class="w-full">
+                <table class="w-full" style="flex:1;">
                     ${itemsHtml}
                 </table>
             </div>` : '<div></div>'}
 
             <!-- Referrals -->
             ${referralsHtml ? `
-            <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden;">
+            <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden; display:flex; flex-direction:column;">
                 <div style="background:#F0FDF4; border-bottom:1px solid #BBF7D0; padding:10px 14px; display:flex; align-items:center; gap:6px;">
-                    <span class="material-symbols-outlined text-emerald-600 text-[14px]">share</span>
+                    ${icon('share', { size: 13, color: '#059669', strokeWidth: 1.7 })}
                     <span class="field-label" style="margin:0; color:#059669;">Referrals</span>
                 </div>
-                <div class="px-4">
+                <div class="px-4" style="flex:1;">
                     ${referralsHtml}
                 </div>
             </div>` : '<div></div>'}
         </div>
         ` : ''}
 
-        <!-- Prescriptions -->
-        <div class="avoid-break mt-6" style="position:relative; z-index:1;">
+        <!-- Prescriptions (+ Footer, glued together when short) -->
+        <div class="${keepRxWithFooter ? 'avoid-break' : ''}" style="position:relative; z-index:1;">
+        <div class="mt-6">
             <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden; box-shadow:0 1px 4px rgba(14,21,35,0.04);">
                 <div style="background:#EFF6FF; border-bottom:1px solid #BFDBFE; padding:10px 16px; display:flex; align-items:center; gap:6px;">
-                    <span class="material-symbols-outlined text-blue-600 text-[14px]">medication</span>
+                    ${icon('pill', { size: 13, color: '#2563EB', strokeWidth: 1.7 })}
                     <span class="field-label" style="margin:0; color:#2563EB;">Prescriptions / Resep Diberikan</span>
                 </div>
                 <table style="width:100%; border-collapse:collapse; font-family:'Sora',sans-serif;">
@@ -992,7 +1051,7 @@ export async function generateSoapFormPdf(data) {
                             <th style="padding:8px 16px; font-size:7px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#94A3B8; text-align:left; width:30%;">Instructions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody>
                         ${rxHtml}
                     </tbody>
                 </table>
@@ -1000,16 +1059,17 @@ export async function generateSoapFormPdf(data) {
         </div>
 
         <!-- Footer -->
-        <div class="avoid-break" style="margin-top:48px; padding-top:24px; border-top:1.5px solid #E2E8F0; position:relative; z-index:1;">
-            <div style="display:grid; grid-template-columns:1fr auto 1fr; gap:24px; align-items:end;">
-                <!-- QR -->
-                <div style="display:flex; align-items:flex-end; gap:14px;">
-                    <div style="border:1px solid #E2E8F0; border-radius:8px; padding:5px; background:#FFF; flex-shrink:0;">
-                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=72x72&margin=0&data=${encodeURIComponent(origin)}" alt="QR Code" style="width:72px; height:72px; display:block; opacity:0.85;"/>
-                    </div>
+        <div style="margin-top:8px; padding-top:18px; border-top:1.5px solid #E2E8F0;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:24px;">
+
+                <!-- Left: reference note -->
+                <div style="max-width:280px;">
+                    <div style="font-size:7.5px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#B08D57; margin-bottom:4px;">Document Reference</div>
+                    <div style="font-family:'DM Mono',monospace; font-size:9.2px; color:#475569; letter-spacing:0.03em;">${sysRef}</div>
+                    <div style="font-size:8.4px; color:#94A3B8; line-height:1.5; margin-top:6px;">This record reflects the encounter documented at the time of generation.</div>
                 </div>
 
-                <!-- Center -->
+                <!-- Center: Generated timestamp -->
                 <div style="text-align:center; padding:0 24px;">
                     <div style="width:48px; height:1px; background:linear-gradient(90deg,transparent,#B08D57); margin:0 auto 10px;"></div>
                     <div style="font-size:7px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#CBD5E1; margin-bottom:5px;">Generated On</div>
@@ -1017,7 +1077,7 @@ export async function generateSoapFormPdf(data) {
                     <div style="width:48px; height:1px; background:linear-gradient(90deg,#B08D57,transparent); margin:10px auto 0;"></div>
                 </div>
 
-                <!-- Right -->
+                <!-- Right: Signature -->
                 <div style="text-align:right;">
                     <div style="display:inline-block; min-width:180px;">
                         <div style="font-family:'Lora',serif; font-style:italic; font-size:16px; font-weight:600; color:#B08D57; line-height:1; margin-bottom:4px; text-align:right;">${fmt(doctor.name)}</div>
@@ -1026,17 +1086,24 @@ export async function generateSoapFormPdf(data) {
                         <div style="font-size:7px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:#CBD5E1; margin-top:2px; text-align:right;">Electronically Signed</div>
                     </div>
                 </div>
+
             </div>
-            
+
             <div style="margin-top:20px; height:3px; background:linear-gradient(90deg, #0E1523 0%, #1A2740 50%, #0E1523 100%); border-radius:2px;"></div>
             <div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
                 <div style="font-family:'DM Mono',monospace; font-size:7px; color:#CBD5E1; letter-spacing:0.08em;">${sysRef}</div>
                 <div style="font-size:7px; color:#CBD5E1; font-weight:500;">CONFIDENTIAL — Medical Record</div>
             </div>
         </div>
+        </div>
     </div>
 </body>
 </html>`;
+
+    if (process.env.DEBUG_DUMP_HTML) {
+        const fsMod = await import('fs');
+        fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
+    }
 
     const browser = await puppeteer.launch({
         headless: "new",
@@ -1054,7 +1121,7 @@ export async function generateSoapFormPdf(data) {
         page.on('requestfailed', req => console.error('[PDF REQUEST FAILED]', req.url(), req.failure()?.errorText || ''));
         page.on('response', res => { if (res.status() >= 400) console.error('[PDF RESPONSE ERROR]', res.status(), res.url()); });
 
-        await page.setContent(htmlBody, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        await page.setContent(htmlBody, { waitUntil: 'networkidle0', timeout: 60000 });
         await page.evaluate(async () => {
             if (typeof document !== 'undefined' && document.fonts) {
                 await document.fonts.ready;
@@ -1308,15 +1375,38 @@ function renderOdontogramChartHtml(odontogramMap) {
 
 export async function generateSoapWhoFormPdf(data) {
     if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
-    const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], origin, rxText, odontograms = [], odontogramDetails = [] } = data;
+    const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], rxText, odontograms = [], odontogramDetails = [] } = data;
     const logo = getLogoBase64();
     const sysRef = `ORATIO-CLINIC-WHO-${encounter.id}`;
+
+    // Inline SVG icon set (stroke-based, 24x24 viewBox, currentColor) — kept in
+    // sync with generatePatientProfilePdf.js and generateSoapFormPdf.js for
+    // visual consistency across documents. Rendered as raw SVG rather than an
+    // icon font: icon fonts race against Puppeteer's paint/print timing and can
+    // silently fall back to ligature text (e.g. "dentistry", "stethoscope").
+    // Inline SVG paints deterministically every time and lets size/color be set
+    // with normal CSS.
+    const ICONS = {
+        person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6.5 7-6.5s7 2.9 7 6.5"/>',
+        personSearch: '<circle cx="9.5" cy="7" r="3.2"/><path d="M3.5 19c0-3.3 2.7-5.8 6-5.8 1 0 2 .2 2.8.7"/><circle cx="16.5" cy="16.5" r="3"/><path d="m19.5 19.5 2 2"/>',
+        pulse: '<path d="M3 12h4l2 6 4-16 2 10h6"/>',
+        stethoscope: '<path d="M5 3v6a4 4 0 0 0 8 0V3"/><path d="M9 13v2a5 5 0 0 0 10 0v-2.5"/><circle cx="19" cy="8.5" r="2"/><path d="M5 3H3.5M9 3H7.5"/>',
+        assessment: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m19 19-4-4"/><path d="m8 10.5 1.6 1.8L13.5 8"/>',
+        clipboard: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><rect x="8.5" y="2.5" width="7" height="4" rx="1.2"/><path d="m8.5 12.5 2 2 4.5-4.5"/><path d="M8.5 17h6"/>',
+        note: '<path d="M5.5 4h9L18 7.5V19a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M14.5 4v3.5H18"/><path d="m9 14 1.6-4 2 3 1.4-2"/>',
+        medical: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 8v8M8 12h8"/>',
+        share: '<circle cx="18" cy="5.5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="18.5" r="2.3"/><path d="m8.1 10.8 7.8-4.2M8.1 13.2l7.8 4.2"/>',
+        pill: '<rect x="3.5" y="3.5" width="17" height="17" rx="5" transform="rotate(45 12 12)"/><path d="M8 12h8"/>',
+        tooth: '<path d="M12 3c-2.4 0-4 1.4-5.3 1.4-1.6 0-2.7-1-3.7-.2-1.2 1-1 3 .2 6.4.9 2.6 1 5.7 1.8 7.7.5 1.3 1.2 2.2 2.2 2.2 1.5 0 1.3-3.5 2.2-5.3.4-.8.9-1.2 1.6-1.2s1.2.4 1.6 1.2c.9 1.8.7 5.3 2.2 5.3 1 0 1.7-.9 2.2-2.2.8-2 .9-5.1 1.8-7.7 1.2-3.4 1.4-5.4.2-6.4-1-.8-2.1.2-3.7.2C16 4.4 14.4 3 12 3Z"/>',
+    };
+    const icon = (name, { size = 14, color = 'currentColor', strokeWidth = 1.8 } = {}) =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;flex-shrink:0;">${ICONS[name] || ''}</svg>`;
 
     // Table rows
     let rxHtml = "";
     if (prescriptions.length > 0) {
         prescriptions.forEach((r, i) => {
-            const bg = i % 2 !== 0 ? ' bg-slate-50/50' : ' bg-white';
+            const bg = i % 2 !== 0 ? ' bg-slate-50' : ' bg-white';
             rxHtml += `
             <tr class="${bg}">
                 <td class="px-5 py-3 font-semibold text-secondary">
@@ -1333,7 +1423,7 @@ export async function generateSoapWhoFormPdf(data) {
     } else if (rxText) {
         rxHtml = `
         <tr class="bg-white">
-            <td colspan="4" class="px-5 py-6 text-xs text-slate-600 whitespace-pre-wrap">${fmt(rxText)}</td>
+            <td colspan="4" class="px-5 py-6 text-xs text-slate-600" style="white-space:pre-wrap;">${fmt(rxText)}</td>
         </tr>`;
     } else {
         rxHtml = `
@@ -1345,7 +1435,7 @@ export async function generateSoapWhoFormPdf(data) {
     let itemsHtml = "";
     if (items.length > 0) {
         items.forEach((it, i) => {
-            const bg = i % 2 !== 0 ? ' bg-slate-50/50' : ' bg-white';
+            const bg = i % 2 !== 0 ? ' bg-slate-50' : ' bg-white';
             itemsHtml += `
             <tr class="${bg}">
                 <td class="px-5 py-3 text-xs text-secondary font-medium">${fmt(it.item_name || (it.item && it.item.name))}</td>
@@ -1359,18 +1449,17 @@ export async function generateSoapWhoFormPdf(data) {
         referrals.forEach((ref, i) => {
             const border = i > 0 ? ' border-t border-slate-100' : '';
             referralsHtml += `
-            <div class="py-3 ${border} flex justify-between items-start gap-4">
+            <div class="py-3${border} flex justify-between items-start gap-4">
                 <div>
                     <span class="text-[10px] font-bold text-slate-700 block mb-1">${fmt(ref.doctor_name || ref.doctor_code)}</span>
                     <span class="text-[9px] text-slate-500">${fmt(ref.note)}</span>
                 </div>
-                <div class="text-[9px] font-mono whitespace-nowrap text-right shrink-0 mt-0.5">
+                <div class="mono text-[9px] text-right shrink-0 mt-0.5" style="white-space:nowrap;">
                     ${fmtDate(ref.referral_date)}
                 </div>
             </div>`;
         });
     }
-
 
     const odonto = odontograms && odontograms.length > 0 ? odontograms[0] : {};
     const odontogramMap = buildOdontogramMap(odontogramDetails);
@@ -1422,17 +1511,17 @@ export async function generateSoapWhoFormPdf(data) {
                 return `${x.s}: ${x.r || '-'} ${x.br ? '(' + x.br + ')' : ''}`;
             }).filter(Boolean).join('<br/>');
 
-            const bg = count % 2 !== 0 ? ' bg-slate-50/50' : ' bg-white';
+            const bg = count % 2 !== 0 ? ' bg-slate-50' : ' bg-white';
             count++;
 
             odontoHtml += `
             <tr class="${bg}">
                 <td class="px-3 py-2 text-[11px] font-bold text-center text-primary border-b border-slate-100">${tn}</td>
                 <td class="px-3 py-2 text-[10px] text-slate-700 font-semibold border-b border-slate-100">${Array.from(grp.keadaan).join(', ') || '-'}</td>
-                <td class="px-3 py-2 text-[10px] text-slate-600 border-b border-slate-100 whitespace-pre-wrap">${surfStrings || '-'}</td>
+                <td class="px-3 py-2 text-[10px] text-slate-600 border-b border-slate-100" style="white-space:pre-wrap;">${surfStrings || '-'}</td>
                 <td class="px-3 py-2 text-[10px] text-slate-600 border-b border-slate-100">${Array.from(grp.protesa).join(', ') || '-'}</td>
-                <td class="px-3 py-2 text-[10px] text-slate-600 border-b border-slate-100 whitespace-pre-wrap">${Array.from(grp.diagnoses).join('<br/>') || '-'}</td>
-                <td class="px-3 py-2 text-[10px] text-slate-600 border-b border-slate-100 whitespace-pre-wrap">${Array.from(grp.procedures).join('<br/>') || '-'}</td>
+                <td class="px-3 py-2 text-[10px] text-slate-600 border-b border-slate-100" style="white-space:pre-wrap;">${Array.from(grp.diagnoses).join('<br/>') || '-'}</td>
+                <td class="px-3 py-2 text-[10px] text-slate-600 border-b border-slate-100" style="white-space:pre-wrap;">${Array.from(grp.procedures).join('<br/>') || '-'}</td>
             </tr>`;
         }
     } else {
@@ -1442,18 +1531,27 @@ export async function generateSoapWhoFormPdf(data) {
         </tr>`;
     }
 
-
-    const renderSoapSection = (title, content, icon) => {
+    const renderSoapSection = (title, content, iconName) => {
         if (!content) return '';
         return `
         <div class="mb-5 avoid-break">
             <div class="flex items-center gap-2 mb-2 pb-1 border-b border-slate-100">
-                <span class="material-symbols-outlined text-[#B08D57] text-[16px]">${icon}</span>
+                ${icon(iconName, { size: 13, color: '#B08D57', strokeWidth: 1.7 })}
                 <span class="text-[10px] font-bold text-slate-700 uppercase tracking-widest">${title}</span>
             </div>
-            <div class="text-[11px] leading-relaxed text-slate-800 whitespace-pre-wrap">${content}</div>
+            <div class="text-[11px] leading-relaxed text-slate-800" style="white-space:pre-wrap;">${content}</div>
         </div>`;
     };
+
+    // If the prescriptions table is short, keep it glued to the footer so a
+    // near-page-boundary table doesn't strand the footer alone on a mostly-blank
+    // trailing page. Longer tables are left free to paginate naturally (with the
+    // table header repeating), since forcing a large block to avoid breaking
+    // would just move the overflow problem earlier. The odontogram chart and
+    // findings table are left un-glued: they're usually the largest section on
+    // the page and are expected to span multiple pages for patients with many
+    // recorded findings.
+    const keepRxWithFooter = prescriptions.length <= 4;
 
     const htmlBody = `<!DOCTYPE html>
 <html class="light" lang="en">
@@ -1461,41 +1559,13 @@ export async function generateSoapWhoFormPdf(data) {
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Encounter Record — ${fmt(encounter.id)}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300..500,0..1&display=swap" rel="stylesheet"/>
-    <script id="tailwind-config">
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        ink:    "#0E1523",
-                        slate:  "#1E2D40",
-                        gold:   "#B08D57",
-                        "gold-light": "#E8D5A8"
-                    },
-                    fontFamily: {
-                        head: ["Sora", "sans-serif"],
-                        body: ["Sora", "sans-serif"],
-                        mono: ['"DM Mono"', "monospace"],
-                        serif: ["Lora", "serif"],
-                    }
-                }
-            }
-        }
-    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Mono:wght@500&family=Lora:ital@0;1&display=swap" rel="stylesheet"/>
     <style>
-        * { -webkit-font-smoothing: antialiased; }
-        body { font-family: 'Sora', sans-serif; }
-        .material-symbols-outlined {
-            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
-            vertical-align: middle;
-            font-size:1rem;
-            line-height: 1;
-        }
+        * { box-sizing: border-box; -webkit-font-smoothing: antialiased; margin: 0; padding: 0; }
+        body { font-family: 'Sora', sans-serif; background: #fff; color: #0E1523; }
         .mono { font-family: 'DM Mono', monospace; letter-spacing: -0.01em; }
         .field-label {
-            font-size:7.5px;
+            font-size: 7.5px;
             font-weight: 600;
             letter-spacing: 0.12em;
             text-transform: uppercase;
@@ -1504,7 +1574,7 @@ export async function generateSoapWhoFormPdf(data) {
             display: block;
         }
         .field-value {
-            font-size:11px;
+            font-size: 11px;
             font-weight: 600;
             color: #0E1523;
             line-height: 1.4;
@@ -1514,7 +1584,7 @@ export async function generateSoapWhoFormPdf(data) {
             background: linear-gradient(90deg, #B08D57 0%, #E8D5A8 50%, transparent 100%);
         }
         .header-pattern {
-            background-image: 
+            background-image:
                 radial-gradient(circle at 20% 50%, rgba(176,141,87,0.08) 0%, transparent 50%),
                 radial-gradient(circle at 80% 20%, rgba(255,255,255,0.03) 0%, transparent 40%);
         }
@@ -1522,13 +1592,74 @@ export async function generateSoapWhoFormPdf(data) {
             font-family: 'Lora', serif;
             font-style: italic;
             color: #0E1523;
-            opacity: 0.03;
-            font-size:42px;
+            opacity: 0.035;
+            font-size: 42px;
             font-weight: 400;
             pointer-events: none;
             user-select: none;
             white-space: nowrap;
         }
+        .px-10 { padding-left: 40px; padding-right: 40px; }
+        .px-5 { padding-left: 20px; padding-right: 20px; }
+        .px-4 { padding-left: 16px; padding-right: 16px; }
+        .px-3 { padding-left: 12px; padding-right: 12px; }
+        .py-7 { padding-top: 28px; padding-bottom: 28px; }
+        .pt-7 { padding-top: 22px; }
+        .pb-12 { padding-bottom: 20px; }
+        .pt-4 { padding-top: 16px; }
+        .py-2 { padding-top: 8px; padding-bottom: 8px; }
+        .py-3 { padding-top: 12px; padding-bottom: 12px; }
+        .py-4 { padding-top: 16px; padding-bottom: 16px; }
+        .py-6 { padding-top: 24px; padding-bottom: 24px; }
+        .mb-6 { margin-bottom: 24px; } .mb-5 { margin-bottom: 20px; }
+        .mb-2 { margin-bottom: 8px; } .mb-1 { margin-bottom: 4px; }
+        .mt-1 { margin-top: 4px; } .mt-6 { margin-top: 24px; } .mt-0\.5 { margin-top: 2px; }
+        .pb-1 { padding-bottom: 4px; }
+        .space-y-7 > * + * { margin-top: 22px; }
+        .space-y-2 > * + * { margin-top: 8px; }
+        .gap-2 { gap: 8px; } .gap-4 { gap: 16px; } .gap-6 { gap: 24px; }
+        .flex { display: flex; }
+        .grid { display: grid; }
+        .grid-cols-2 { grid-template-columns: 1fr 1fr; }
+        .flex-wrap { flex-wrap: wrap; }
+        .items-center { align-items: center; }
+        .items-stretch { align-items: stretch; }
+        .items-start { align-items: flex-start; }
+        .items-end { align-items: flex-end; }
+        .justify-between { justify-content: space-between; }
+        .justify-center { justify-content: center; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .inline-block { display: inline-block; }
+        .shrink-0 { flex-shrink: 0; }
+        .rounded-full { border-radius: 9999px; }
+        .w-1\.5 { width: 6px; } .h-1\.5 { height: 6px; }
+        .bg-blue-500 { background: #3B82F6; }
+        .bg-white { background: #fff; }
+        .bg-slate-50 { background: #F8FAFC; }
+        .border { border: 1px solid #E2E8F0; }
+        .border-b { border-bottom: 1px solid; }
+        .border-t { border-top: 1px solid; }
+        .border-slate-100 { border-color: #F1F5F9; }
+        .text-slate-500 { color: #64748B; } .text-slate-600 { color: #475569; } .text-slate-700 { color: #334155; }
+        .text-secondary { color: #1E2D40; }
+        .text-primary { color: #0E1523; }
+        .text-blue-600 { color: #2563EB; }
+        .text-emerald-600 { color: #059669; }
+        .font-bold { font-weight: 700; } .font-semibold { font-weight: 600; } .font-medium { font-weight: 500; }
+        .uppercase { text-transform: uppercase; } .tracking-widest { letter-spacing: 0.1em; }
+        .text-xs { font-size: 12px; } .italic { font-style: italic; }
+        .block { display: block; }
+        span[class*="text-[7px]"] { font-size: 7px; }
+        span[class*="text-[9px]"] { font-size: 9px; }
+        span[class*="text-[10px]"], div[class*="text-[10px]"] { font-size: 10px; }
+        span[class*="text-[11px]"], div[class*="text-[11px]"] { font-size: 11px; }
+        td[class*="text-[10px]"] { font-size: 10px; }
+        td[class*="text-[11px]"] { font-size: 11px; }
+        .leading-relaxed { line-height: 1.6; }
+        table { border-collapse: collapse; width: 100%; }
+        .w-full { width: 100%; }
+        .avoid-break { break-inside: avoid; page-break-inside: avoid; }
         @media print {
             body { background: white !important; margin: 0; padding: 0;
                    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -1537,10 +1668,10 @@ export async function generateSoapWhoFormPdf(data) {
         }
     </style>
 </head>
-<body class="bg-white font-body text-ink antialiased">
+<body class="antialiased">
     <!-- Header -->
     <div class="avoid-break" style="background: linear-gradient(135deg, #0E1523 0%, #1A2740 55%, #162030 100%); margin-bottom: 0;">
-        <div class="header-pattern px-10 py-7 flex justify-between items-stretch gap-8">
+        <div class="header-pattern px-10 py-7 flex justify-between items-stretch gap-6">
             <div class="flex items-center gap-6">
                 <div style="background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12); border-radius:14px; padding:10px; width:68px; height:68px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                     <img alt="Logo" style="max-width:100%; max-height:100%; object-fit:contain;" src="${logo}"/>
@@ -1548,7 +1679,7 @@ export async function generateSoapWhoFormPdf(data) {
                 <div style="width:1px; height:52px; background:linear-gradient(180deg, transparent, #B08D57 40%, #B08D57 60%, transparent); flex-shrink:0;"></div>
                 <div>
                     <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
-                        <h1 style="font-family:'Sora',sans-serif; font-size:19.4px; font-weight:800; color:#FFFFFF; letter-spacing:-0.03em; line-height:1;">Clinical Encounter Record</h1>
+                        <h1 style="font-family:'Sora',sans-serif; font-size:19.4px; font-weight:800; color:#FFFFFF; letter-spacing:-0.01em; line-height:1;">Clinical Encounter Record</h1>
                     </div>
                     <div style="display:flex; align-items:center; gap:16px;">
                         <span style="font-family:'DM Mono',monospace; font-size:9.2px; color:rgba(255,255,255,0.45); letter-spacing:0.05em;">
@@ -1573,17 +1704,21 @@ export async function generateSoapWhoFormPdf(data) {
 
     <!-- MAIN CONTENT -->
     <div class="px-10 pt-7 space-y-7 pb-12" style="position:relative;">
-        <div class="watermark" style="position:absolute; top:60px; right:30px; transform:rotate(-12deg); z-index:0;">${encounter.id}</div>
+        <div class="watermark" style="position:absolute; top:180px; left:50%; transform:translateX(-50%) rotate(-8deg); z-index:0; text-align:center;">${encounter.id}</div>
 
         <!-- Identity Bar -->
         <div class="grid grid-cols-2 gap-6 avoid-break" style="position:relative; z-index:1;">
             <div style="border:1px solid #E2E8F0; border-radius:10px; padding:14px; background:#FAFBFD;">
-                <span class="field-label flex justify-between">Patient <span class="material-symbols-outlined text-[12px] text-slate-300">person</span></span>
+                <span class="field-label" style="display:flex; justify-content:space-between; align-items:center;">
+                    Patient ${icon('person', { size: 12, color: '#CBD5E1', strokeWidth: 1.8 })}
+                </span>
                 <div class="field-value">${fmt(patient.nama_lengkap)}</div>
                 <div class="mono text-[9px] text-slate-500 mt-1">${fmt(patient.id)} | ${fmtGender(patient.gender)} | ${calculateAge(patient.birth_date)} yrs</div>
             </div>
             <div style="border:1px solid #E2E8F0; border-radius:10px; padding:14px; background:#FAFBFD;">
-                <span class="field-label flex justify-between">Attending Doctor <span class="material-symbols-outlined text-[12px] text-slate-300">stethoscope</span></span>
+                <span class="field-label" style="display:flex; justify-content:space-between; align-items:center;">
+                    Attending Doctor ${icon('stethoscope', { size: 12, color: '#CBD5E1', strokeWidth: 1.8 })}
+                </span>
                 <div class="field-value">${fmt(doctor.name)}</div>
                 <div class="mono text-[9px] text-slate-500 mt-1">${fmt(doctor.doctor_code)}</div>
             </div>
@@ -1592,24 +1727,24 @@ export async function generateSoapWhoFormPdf(data) {
         <div class="divider-gold avoid-break" style="position:relative; z-index:1;"></div>
 
         <!-- SOAP Notes -->
-        <div class="avoid-break space-y-2" style="position:relative; z-index:1;">
-            ${renderSoapSection('Subjective', encounter.subjective, 'person_search')}
-            ${renderSoapSection('Objective', encounter.objective, 'monitor_heart')}
-            ${renderSoapSection('Assessment', encounter.assessment, 'medical_information')}
-            ${renderSoapSection('Plan', encounter.plan, 'assignment')}
-            ${renderSoapSection('Keterangan Tambahan', encounter.keterangan, 'note_alt')}
+        <div class="space-y-2" style="position:relative; z-index:1;">
+            ${renderSoapSection('Subjective', encounter.subjective, 'personSearch')}
+            ${renderSoapSection('Objective', encounter.objective, 'pulse')}
+            ${renderSoapSection('Assessment', encounter.assessment, 'assessment')}
+            ${renderSoapSection('Plan', encounter.plan, 'clipboard')}
+            ${renderSoapSection('Keterangan Tambahan', encounter.keterangan, 'note')}
         </div>
 
         <!-- Odontogram Findings -->
         <div class="avoid-break mb-6" style="position:relative; z-index:1;">
             <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden; box-shadow:0 1px 4px rgba(14,21,35,0.04);">
                 <div style="background:#F0FDFA; border-bottom:1px solid #99F6E4; padding:10px 16px; display:flex; align-items:center; gap:6px;">
-                    <span class="material-symbols-outlined text-[#059669] text-[14px]">dentistry</span>
+                    ${icon('tooth', { size: 14, color: '#059669', strokeWidth: 1.5 })}
                     <span class="field-label" style="margin:0; color:#059669;">Odontogram Findings (PDGI Format)</span>
                 </div>
-                
+
                 ${odonto.occlusi || odonto.diastema || odonto.palatum || odonto.gigi_anomali ? `
-                <div style="padding:10px 16px; background:#FAFAFA; border-bottom:1px solid #E2E8F0; display:flex; flex-wrap:wrap; gap:16px;">
+                <div class="flex flex-wrap gap-4" style="padding:10px 16px; background:#FAFAFA; border-bottom:1px solid #E2E8F0;">
                     ${odonto.occlusi ? `<div style="font-size:9.5px; color:#475569;"><b>Occlusi:</b> ${fmt(odonto.occlusi)}</div>` : ''}
                     ${odonto.palatum ? `<div style="font-size:9.5px; color:#475569;"><b>Palatum:</b> ${fmt(odonto.palatum)}</div>` : ''}
                     ${odonto.diastema ? `<div style="font-size:9.5px; color:#475569;"><b>Diastema:</b> ${fmt(odonto.diastema)}</div>` : ''}
@@ -1632,7 +1767,7 @@ export async function generateSoapWhoFormPdf(data) {
                             <th style="padding:8px 12px; font-size:7px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#94A3B8; text-align:left; width:20%;">Procedures</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody>
                         ${odontoHtml}
                     </tbody>
                 </table>
@@ -1641,38 +1776,39 @@ export async function generateSoapWhoFormPdf(data) {
 
         <!-- Procedures/Items & Referrals Grid -->
         ${(itemsHtml || referralsHtml) ? `
-        <div class="grid grid-cols-2 gap-6 avoid-break pt-4" style="position:relative; z-index:1;">
+        <div class="grid grid-cols-2 gap-6 avoid-break pt-4" style="position:relative; z-index:1; align-items:stretch;">
             <!-- Actions / Items -->
             ${itemsHtml ? `
-            <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden;">
+            <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden; display:flex; flex-direction:column;">
                 <div style="background:#F4F6F9; border-bottom:1px solid #E2E8F0; padding:10px 14px; display:flex; align-items:center; gap:6px;">
-                    <span class="material-symbols-outlined text-slate-500 text-[14px]">medical_services</span>
+                    ${icon('medical', { size: 13, color: '#64748B', strokeWidth: 1.7 })}
                     <span class="field-label" style="margin:0;">Procedures / Items</span>
                 </div>
-                <table class="w-full">
+                <table class="w-full" style="flex:1;">
                     ${itemsHtml}
                 </table>
             </div>` : '<div></div>'}
 
             <!-- Referrals -->
             ${referralsHtml ? `
-            <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden;">
+            <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden; display:flex; flex-direction:column;">
                 <div style="background:#F0FDF4; border-bottom:1px solid #BBF7D0; padding:10px 14px; display:flex; align-items:center; gap:6px;">
-                    <span class="material-symbols-outlined text-emerald-600 text-[14px]">share</span>
+                    ${icon('share', { size: 13, color: '#059669', strokeWidth: 1.7 })}
                     <span class="field-label" style="margin:0; color:#059669;">Referrals</span>
                 </div>
-                <div class="px-4">
+                <div class="px-4" style="flex:1;">
                     ${referralsHtml}
                 </div>
             </div>` : '<div></div>'}
         </div>
         ` : ''}
 
-        <!-- Prescriptions -->
-        <div class="avoid-break mt-6" style="position:relative; z-index:1;">
+        <!-- Prescriptions (+ Footer, glued together when short) -->
+        <div class="${keepRxWithFooter ? 'avoid-break' : ''}" style="position:relative; z-index:1;">
+        <div class="mt-6">
             <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden; box-shadow:0 1px 4px rgba(14,21,35,0.04);">
                 <div style="background:#EFF6FF; border-bottom:1px solid #BFDBFE; padding:10px 16px; display:flex; align-items:center; gap:6px;">
-                    <span class="material-symbols-outlined text-blue-600 text-[14px]">medication</span>
+                    ${icon('pill', { size: 13, color: '#2563EB', strokeWidth: 1.7 })}
                     <span class="field-label" style="margin:0; color:#2563EB;">Prescriptions / Resep Diberikan</span>
                 </div>
                 <table style="width:100%; border-collapse:collapse; font-family:'Sora',sans-serif;">
@@ -1684,7 +1820,7 @@ export async function generateSoapWhoFormPdf(data) {
                             <th style="padding:8px 16px; font-size:7px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#94A3B8; text-align:left; width:30%;">Instructions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody>
                         ${rxHtml}
                     </tbody>
                 </table>
@@ -1692,16 +1828,17 @@ export async function generateSoapWhoFormPdf(data) {
         </div>
 
         <!-- Footer -->
-        <div class="avoid-break" style="margin-top:48px; padding-top:24px; border-top:1.5px solid #E2E8F0; position:relative; z-index:1;">
-            <div style="display:grid; grid-template-columns:1fr auto 1fr; gap:24px; align-items:end;">
-                <!-- QR -->
-                <div style="display:flex; align-items:flex-end; gap:14px;">
-                    <div style="border:1px solid #E2E8F0; border-radius:8px; padding:5px; background:#FFF; flex-shrink:0;">
-                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=72x72&margin=0&data=${encodeURIComponent(origin)}" alt="QR Code" style="width:72px; height:72px; display:block; opacity:0.85;"/>
-                    </div>
+        <div style="margin-top:8px; padding-top:18px; border-top:1.5px solid #E2E8F0;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:24px;">
+
+                <!-- Left: reference note -->
+                <div style="max-width:280px;">
+                    <div style="font-size:7.5px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#B08D57; margin-bottom:4px;">Document Reference</div>
+                    <div style="font-family:'DM Mono',monospace; font-size:9.2px; color:#475569; letter-spacing:0.03em;">${sysRef}</div>
+                    <div style="font-size:8.4px; color:#94A3B8; line-height:1.5; margin-top:6px;">This record reflects the encounter documented at the time of generation.</div>
                 </div>
 
-                <!-- Center -->
+                <!-- Center: Generated timestamp -->
                 <div style="text-align:center; padding:0 24px;">
                     <div style="width:48px; height:1px; background:linear-gradient(90deg,transparent,#B08D57); margin:0 auto 10px;"></div>
                     <div style="font-size:7px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#CBD5E1; margin-bottom:5px;">Generated On</div>
@@ -1709,7 +1846,7 @@ export async function generateSoapWhoFormPdf(data) {
                     <div style="width:48px; height:1px; background:linear-gradient(90deg,#B08D57,transparent); margin:10px auto 0;"></div>
                 </div>
 
-                <!-- Right -->
+                <!-- Right: Signature -->
                 <div style="text-align:right;">
                     <div style="display:inline-block; min-width:180px;">
                         <div style="font-family:'Lora',serif; font-style:italic; font-size:16px; font-weight:600; color:#B08D57; line-height:1; margin-bottom:4px; text-align:right;">${fmt(doctor.name)}</div>
@@ -1718,17 +1855,24 @@ export async function generateSoapWhoFormPdf(data) {
                         <div style="font-size:7px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:#CBD5E1; margin-top:2px; text-align:right;">Electronically Signed</div>
                     </div>
                 </div>
+
             </div>
-            
+
             <div style="margin-top:20px; height:3px; background:linear-gradient(90deg, #0E1523 0%, #1A2740 50%, #0E1523 100%); border-radius:2px;"></div>
             <div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
                 <div style="font-family:'DM Mono',monospace; font-size:7px; color:#CBD5E1; letter-spacing:0.08em;">${sysRef}</div>
                 <div style="font-size:7px; color:#CBD5E1; font-weight:500;">CONFIDENTIAL — Medical Record</div>
             </div>
         </div>
+        </div>
     </div>
 </body>
 </html>`;
+
+    if (process.env.DEBUG_DUMP_HTML) {
+        const fsMod = await import('fs');
+        fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
+    }
 
     const browser = await puppeteer.launch({
         headless: "new",
@@ -1746,7 +1890,7 @@ export async function generateSoapWhoFormPdf(data) {
         page.on('requestfailed', req => console.error('[PDF REQUEST FAILED]', req.url(), req.failure()?.errorText || ''));
         page.on('response', res => { if (res.status() >= 400) console.error('[PDF RESPONSE ERROR]', res.status(), res.url()); });
 
-        await page.setContent(htmlBody, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        await page.setContent(htmlBody, { waitUntil: 'networkidle0', timeout: 60000 });
         await page.evaluate(async () => {
             if (typeof document !== 'undefined' && document.fonts) {
                 await document.fonts.ready;
@@ -1767,7 +1911,7 @@ export async function generateSoapWhoFormPdf(data) {
 
 export async function generatePaymentReceiptPdf(data) {
     if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
-    const { payment, encounter, patient, doctor, cashier, items = [], origin } = data;
+    const { payment, encounter, patient, doctor, cashier, items = [] } = data;
     const logo = getLogoBase64();
     const sysRef = `INV-${new Date().getFullYear()}-${payment.id.toString().split('-')[0].toUpperCase()}`;
 
@@ -1779,7 +1923,7 @@ export async function generatePaymentReceiptPdf(data) {
     let itemsHtml = "";
     if (items.length > 0) {
         items.forEach((it, i) => {
-            const bg = i % 2 !== 0 ? ' bg-slate-50/50' : ' bg-white';
+            const bg = i % 2 !== 0 ? ' bg-slate-50' : ' bg-white';
             itemsHtml += `
             <tr class="${bg}">
                 <td class="px-5 py-3 text-[11px] text-secondary font-semibold">${fmt(it.item_name || it.name)}</td>
@@ -1795,47 +1939,96 @@ export async function generatePaymentReceiptPdf(data) {
         </tr>`;
     }
 
+    // If the billing items table is short, keep it glued to the totals block
+    // and footer so a near-page-boundary table doesn't strand the footer alone
+    // on a mostly-blank trailing page. Longer tables are left free to paginate
+    // naturally (with the table header repeating), since forcing a large block
+    // to avoid breaking would just move the overflow problem earlier.
+    const keepTableWithFooter = items.length <= 6;
+
     const htmlBody = `<!DOCTYPE html>
 <html class="light" lang="en">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Payment Receipt — ${sysRef}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300..500,0..1&display=swap" rel="stylesheet"/>
-    <script id="tailwind-config">
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        ink:    "#0E1523",
-                        slate:  "#1E2D40",
-                        gold:   "#B08D57",
-                        "gold-light": "#E8D5A8"
-                    },
-                    fontFamily: {
-                        head: ["Sora", "sans-serif"],
-                        body: ["Sora", "sans-serif"],
-                        mono: ['"DM Mono"', "monospace"],
-                        serif: ["Lora", "serif"],
-                    }
-                }
-            }
-        }
-    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=DM+Mono:wght@500&family=Lora:ital@0;1&display=swap" rel="stylesheet"/>
     <style>
-        * { -webkit-font-smoothing: antialiased; }
-        body { font-family: 'Sora', sans-serif; }
-        .material-symbols-outlined { font-size:1rem; vertical-align: middle; }
+        * { box-sizing: border-box; -webkit-font-smoothing: antialiased; margin: 0; padding: 0; }
+        body { font-family: 'Sora', sans-serif; background: #fff; color: #0E1523; }
         .mono { font-family: 'DM Mono', monospace; }
+        .px-10 { padding-left: 40px; padding-right: 40px; }
+        .px-5 { padding-left: 20px; padding-right: 20px; }
+        .py-8 { padding-top: 32px; padding-bottom: 32px; }
+        .py-6 { padding-top: 24px; padding-bottom: 24px; }
+        .py-3 { padding-top: 12px; padding-bottom: 12px; }
+        .py-1 { padding-top: 4px; padding-bottom: 4px; }
+        .pb-3 { padding-bottom: 12px; }
+        .pt-8 { padding-top: 22px; }
+        .mt-12 { margin-top: 28px; }
+        .mt-6 { margin-top: 24px; }
+        .mt-3 { margin-top: 12px; }
+        .mt-1 { margin-top: 4px; }
+        .mb-3 { margin-bottom: 12px; }
+        .mb-1 { margin-bottom: 4px; }
+        .mx-10 { margin-left: 40px; margin-right: 40px; }
+        .gap-6 { gap: 24px; } .gap-8 { gap: 32px; } .gap-4 { gap: 16px; }
+        .grid { display: grid; }
+        .grid-cols-2 { grid-template-columns: 1fr 1fr; }
+        .flex { display: flex; }
+        .items-start { align-items: flex-start; }
+        .items-end { align-items: flex-end; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .justify-end { justify-content: flex-end; }
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+        .relative { position: relative; }
+        .z-10 { z-index: 10; }
+        .w-24 { width: 96px; }
+        .rounded-xl { border-radius: 14px; }
+        .border { border: 1px solid; }
+        .border-slate-100 { border-color: #F1F5F9; }
+        .border-slate-200 { border-color: #E2E8F0; }
+        .border-b { border-bottom-width: 1px; border-bottom-style: solid; }
+        .border-t-\[1\.5px\] { border-top: 1.5px solid #F1F5F9; }
+        .bg-white { background: #fff; }
+        .bg-slate-50 { background: #F8FAFC; }
+        .bg-blue-50\/50 { background: rgba(239,246,255,0.6); }
+        .border-blue-100\/50 { border-color: rgba(219,234,254,0.6); }
+        .bg-amber-50\/50 { background: rgba(255,251,235,0.6); }
+        .border-amber-100\/50 { border-color: rgba(253,230,138,0.5); }
+        .text-amber-600\/70 { color: rgba(217,119,6,0.75); }
+        .text-slate-400 { color: #94A3B8; }
+        .text-slate-500 { color: #64748B; }
+        .text-slate-700 { color: #334155; }
+        .text-slate-800 { color: #1E2D40; }
+        .text-slate-900 { color: #0E1523; }
+        .text-secondary { color: #1E2D40; }
+        .text-red-500 { color: #EF4444; }
+        .font-semibold { font-weight: 600; }
+        .font-bold { font-weight: 700; }
+        .font-extrabold { font-weight: 800; }
+        .font-black { font-weight: 900; }
+        .italic { font-style: italic; }
+        .uppercase { text-transform: uppercase; }
+        .tracking-widest { letter-spacing: 0.1em; }
+        .text-xs { font-size: 12px; }
+        .text-base { font-size: 16px; }
+        .text-xl { font-size: 20px; }
+        span[class*="text-[7px]"] { font-size: 7px; }
+        span[class*="text-[8px]"], h3[class*="text-[8px]"] { font-size: 8px; }
+        span[class*="text-[6.5px]"] { font-size: 6.5px; }
+        td[class*="text-[11px]"], p[class*="text-[11px]"] { font-size: 11px; }
+        table { border-collapse: collapse; width: 100%; }
+        .avoid-break { break-inside: avoid; page-break-inside: avoid; }
         @media print {
             body { background: white !important; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .avoid-break { page-break-inside: avoid; }
         }
     </style>
 </head>
-<body class="bg-white font-body text-ink antialiased">
+<body class="antialiased">
     <!-- Header -->
     <div class="px-10 py-8 border-b border-slate-100 flex justify-between items-start" style="background: linear-gradient(135deg, #0E1523 0%, #1A2740 100%);">
         <div class="flex items-center gap-6">
@@ -1857,7 +2050,7 @@ export async function generatePaymentReceiptPdf(data) {
             <div style="font-size:8px; color:#94A3B8; margin-top:12px;">${fmtNow()}</div>
         </div>
     </div>
-    
+
     <!-- Info Grid -->
     <div class="px-10 py-8 grid grid-cols-2 gap-8 avoid-break">
         <div>
@@ -1867,7 +2060,7 @@ export async function generatePaymentReceiptPdf(data) {
         </div>
         <div>
             <h3 class="text-[8px] font-bold text-slate-400 uppercase tracking-widest mb-3">Service Details</h3>
-            <div class="space-y-2 text-xs">
+            <div style="display:flex; flex-direction:column; gap:8px;" class="text-xs">
                 <div class="flex"><span class="w-24 text-slate-500">Provider</span> <span class="font-semibold text-slate-800">Dr. ${fmt(doctor?.name, '-')}</span></div>
                 <div class="flex"><span class="w-24 text-slate-500">Cashier</span> <span class="font-semibold text-slate-800">${fmt(cashier?.name, '-')}</span></div>
                 <div class="flex"><span class="w-24 text-slate-500">Payment</span> <span class="font-semibold text-slate-800">${fmt(payment.payment_type, 'N/A')}</span></div>
@@ -1876,8 +2069,9 @@ export async function generatePaymentReceiptPdf(data) {
         </div>
     </div>
 
-    <!-- Main Table -->
-    <div class="px-10 avoid-break relative z-10">
+    <!-- Main Table, Totals, Notes (+ Footer, glued together when short) -->
+    <div class="${keepTableWithFooter ? 'avoid-break' : ''}">
+    <div class="px-10 relative z-10">
         <div style="border:1px solid #E2E8F0; border-radius:10px; overflow:hidden; box-shadow:0 1px 4px rgba(14,21,35,0.04);">
             <table style="width:100%; border-collapse:collapse; font-family:'Sora',sans-serif;">
                 <thead>
@@ -1888,14 +2082,14 @@ export async function generatePaymentReceiptPdf(data) {
                         <th style="padding:12px 16px; font-size:8px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#94A3B8; text-align:right;">Subtotal</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody>
                     ${itemsHtml}
                 </tbody>
             </table>
-            
+
             <!-- Totals -->
             <div style="background:#FAFBFC; border-top:1px solid #E2E8F0; padding:20px; display:flex; justify-content:flex-end;">
-                <div style="width:60%; max-width:300px; space-y:8px;">
+                <div style="width:60%; max-width:300px;">
                     <div class="flex justify-between text-xs py-1">
                         <span class="text-slate-500">Gross Total</span>
                         <span class="text-slate-800 font-bold">${fmtIdr(payment.total_sales)}</span>
@@ -1904,34 +2098,30 @@ export async function generatePaymentReceiptPdf(data) {
                         <span class="text-slate-500">Discount Amount</span>
                         <span class="text-red-500 font-bold">- ${fmtIdr(payment.discount_amount)}</span>
                     </div>
-                    <div class="flex justify-between items-center bg-blue-50/50 p-4 rounded-xl mt-3 border border-blue-100/50">
-                        <span class="text-slate-800 font-extrabold uppercase tracking-widest text-[10px]">Net Total</span>
-                        <span class="text-xl font-black text-[#1A2740]">${fmtIdr(payment.net_sales)}</span>
+                    <div class="flex justify-between items-center bg-blue-50/50 p-4 rounded-xl mt-3 border border-blue-100/50" style="padding:16px;">
+                        <span class="text-slate-800 font-extrabold uppercase tracking-widest text-[10px]" style="font-size:10px;">Net Total</span>
+                        <span class="text-xl font-black" style="color:#1A2740;">${fmtIdr(payment.net_sales)}</span>
                     </div>
                 </div>
             </div>
         </div>
-        
+
         ${payment.note ? `
-        <div class="mt-6 p-4 bg-amber-50/50 rounded-xl border border-amber-100/50">
+        <div class="mt-6 bg-amber-50/50 rounded-xl border border-amber-100/50" style="padding:16px;">
             <span class="text-[8px] font-bold text-amber-600/70 uppercase tracking-widest mb-1 block">Notes</span>
             <p class="text-[11px] text-slate-700 italic">${fmt(payment.note)}</p>
         </div>` : ''}
     </div>
 
     <!-- Footer -->
-    <div class="avoid-break mt-12 pt-8 border-t-[1.5px] border-slate-100 mx-10">
+    <div class="mt-12 pt-8 border-t-[1.5px] border-slate-100 mx-10">
         <div class="flex justify-between items-end">
-            <div class="flex items-center gap-4">
-                <div style="border:1px solid #E2E8F0; border-radius:8px; padding:5px; background:#FFF;">
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=72x72&margin=0&data=${encodeURIComponent(origin + '/?payment=' + payment.id)}" alt="QR" style="width:72px; height:72px; opacity:0.85;"/>
-                </div>
-                <div>
-                    <div style="font-size:7px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#B08D57; margin-bottom:4px;">Scan to Verify</div>
-                    <div style="font-size:8px; color:#94A3B8; max-width:180px;">Digital access code for payment verification and tracking.</div>
-                </div>
+            <div>
+                <div style="font-size:7.5px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#B08D57; margin-bottom:4px;">Document Reference</div>
+                <div style="font-family:'DM Mono',monospace; font-size:9px; color:#475569; letter-spacing:0.03em;">${sysRef}</div>
+                <div style="font-size:8px; color:#94A3B8; max-width:220px; margin-top:6px; line-height:1.5;">This receipt reflects the payment recorded at the time of generation.</div>
             </div>
-            
+
             <div class="text-right">
                 <div style="font-family:'Lora',serif; font-style:italic; font-size:20px; color:#B08D57; opacity:0.18; margin-bottom:4px;">Oratio e-Sys</div>
                 <div style="border-bottom:1.5px solid #CBD5E1; margin-bottom:8px;"></div>
@@ -1940,8 +2130,14 @@ export async function generatePaymentReceiptPdf(data) {
             </div>
         </div>
     </div>
+    </div>
 </body>
 </html>`;
+
+    if (process.env.DEBUG_DUMP_HTML) {
+        const fsMod = await import('fs');
+        fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
+    }
 
     const browser = await puppeteer.launch({
         headless: "new",
@@ -1959,7 +2155,7 @@ export async function generatePaymentReceiptPdf(data) {
         page.on('requestfailed', req => console.error('[PDF REQUEST FAILED]', req.url(), req.failure()?.errorText || ''));
         page.on('response', res => { if (res.status() >= 400) console.error('[PDF RESPONSE ERROR]', res.status(), res.url()); });
 
-        await page.setContent(htmlBody, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        await page.setContent(htmlBody, { waitUntil: 'networkidle0', timeout: 60000 });
         await page.evaluate(async () => {
             if (typeof document !== 'undefined' && document.fonts) {
                 await document.fonts.ready;

@@ -113,6 +113,14 @@
   "_constants.js": {
     "file": "chunks/constants.js"
   },
+  "_cron.js": {
+    "file": "chunks/cron.js",
+    "imports": [
+      "_index3.js",
+      "src/lib/server/auth.js",
+      "_realtimeService.js"
+    ]
+  },
   "_formatters.js": {
     "file": "chunks/formatters.js"
   },
@@ -2377,8 +2385,9 @@
   "src/hooks.server.js": {
     "file": "chunks/hooks.server.js",
     "imports": [
-      "_index3.js",
-      "src/lib/server/auth.js"
+      "_cron.js",
+      "src/lib/server/auth.js",
+      "_index3.js"
     ],
     "isDynamicEntry": true,
     "src": "src/hooks.server.js"
@@ -3185,6 +3194,15 @@
     ],
     "isEntry": true,
     "src": "src/routes/api/chat/users/+server.js"
+  },
+  "src/routes/api/cron/+server.js": {
+    "file": "entries/endpoints/api/cron/_server.js",
+    "imports": [
+      "_index.js",
+      "_cron.js"
+    ],
+    "isEntry": true,
+    "src": "src/routes/api/cron/+server.js"
   },
   "src/routes/api/dashboard/dokter/referrals/+server.js": {
     "file": "entries/endpoints/api/dashboard/dokter/referrals/_server.js",

@@ -32,12 +32,12 @@ async function searchTerminology(term, system) {
   return data.results || [];
 }
 const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
+  let encounterId;
   let $page, $$unsubscribe_page;
   let $$unsubscribe_isPatientProfileOpen;
   $$unsubscribe_page = subscribe(page, (value) => $page = value);
   $$unsubscribe_isPatientProfileOpen = subscribe(isPatientProfileOpen, (value) => value);
   let { data } = $$props;
-  const encounterId = $page.params.encounterId;
   let encounter = null;
   let odontogram = {
     dentition_type: "Adult",
@@ -63,11 +63,14 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     procedures: []
   };
   onDestroy(() => {
-    fetch("/api/encounters/lock", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ encounterId })
-    });
+    if (encounterId) {
+      fetch("/api/encounters/lock", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ encounterId })
+      }).catch(() => {
+      });
+    }
     headerTitle.set(null);
     isSidebarHidden.set(false);
   });
@@ -79,6 +82,7 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   do {
     $$settled = true;
     $$result.head = previous_head;
+    encounterId = $page.params.encounterId;
     patientHistory.filter((h) => h.encounter?.id !== encounterId);
     [
       { value: "", label: "Select Doctor" },

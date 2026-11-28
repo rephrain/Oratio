@@ -19,6 +19,7 @@ services:
     image: ghcr.io/rephrain/oratio:latest
     container_name: oratio-app
     restart: unless-stopped
+    init: true
     env_file:
       - /volume1/docker/oratio/.env
     ports:

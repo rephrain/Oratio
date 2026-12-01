@@ -1,7 +1,7 @@
-# Graph Report - Oratio  (2026-11-28)
+# Graph Report - Oratio  (2026-12-01)
 
 ## Corpus Check
-- 165 files · ~202,735 words
+- 165 files · ~203,125 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a3d49079`
+- Built from commit: `178ec7f9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

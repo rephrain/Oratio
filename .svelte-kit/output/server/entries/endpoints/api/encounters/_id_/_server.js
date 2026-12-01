@@ -1,5 +1,5 @@
 import { j as json } from "../../../../../chunks/index.js";
-import { d as db, e as encounters, p as patients, u as users, t as terminologyMaster, w as encounterReferrals, y as encounterItems, x as items, j as encounterOdontograms, o as odontogramTeeth, k as odontogramSurfaces, l as odontogramRestorations, m as odontogramRestorationSurfaces, q as odontogramDiagnoses, r as odontogramProcedures, i as statusHistory, h as documents, v as encounterPrescriptions } from "../../../../../chunks/index3.js";
+import { d as db, e as encounters, p as patients, u as users, t as terminologyMaster, w as encounterReferrals, y as encounterItems, x as items, j as encounterOdontograms, o as odontogramTeeth, k as odontogramSurfaces, l as odontogramRestorations, m as odontogramRestorationSurfaces, q as odontogramDiagnoses, r as odontogramProcedures, i as statusHistory, h as documents, v as encounterPrescriptions, A as doctorSuster } from "../../../../../chunks/index3.js";
 import { eq, and, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { d as emitEncounterEvent, b as emitQueueEvent } from "../../../../../chunks/realtimeService.js";
@@ -165,6 +165,25 @@ async function GET({ params }) {
 }
 async function PUT({ params, request, locals }) {
   try {
+    if (!locals.user) {
+      return json({ message: "Unauthorized" }, { status: 401 });
+    }
+    const [existingEncounter] = await db.select({ doctor_id: encounters.doctor_id }).from(encounters).where(eq(encounters.id, params.id)).limit(1);
+    if (!existingEncounter) {
+      return json({ message: "Encounter not found" }, { status: 404 });
+    }
+    if (locals.user.role === "dokter" && existingEncounter.doctor_id !== locals.user.id) {
+      return json({ message: "Anda hanya dapat mengedit encounter milik Anda sendiri." }, { status: 403 });
+    }
+    if (locals.user.role === "suster") {
+      const [assigned] = await db.select({ doctor_id: doctorSuster.doctor_id }).from(doctorSuster).where(and(
+        eq(doctorSuster.suster_id, locals.user.id),
+        eq(doctorSuster.doctor_id, existingEncounter.doctor_id)
+      )).limit(1);
+      if (!assigned) {
+        return json({ message: "Anda hanya dapat mengedit encounter dari dokter yang ditugaskan kepada Anda." }, { status: 403 });
+      }
+    }
     const body = await request.json();
     const updateData = {};
     if (body.subjective !== void 0)

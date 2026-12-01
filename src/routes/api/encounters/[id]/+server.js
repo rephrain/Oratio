@@ -5,7 +5,7 @@ import {
 	odontogramTeeth, odontogramSurfaces, odontogramRestorations, odontogramRestorationSurfaces,
 	odontogramDiagnoses, odontogramProcedures,
 	encounterPrescriptions,
-	encounterReferrals, encounterItems, items, patients, users, terminologyMaster, documents
+	encounterReferrals, encounterItems, items, patients, users, terminologyMaster, documents, doctorSuster
 } from '$lib/server/db/schema.js';
 import { eq, and, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -230,6 +230,37 @@ export async function GET({ params }) {
 // PUT /api/encounters/[id] - update encounter (SOAP data + status)
 export async function PUT({ params, request, locals }) {
 	try {
+		if (!locals.user) {
+			return json({ message: 'Unauthorized' }, { status: 401 });
+		}
+
+		const [existingEncounter] = await db.select({ doctor_id: encounters.doctor_id })
+			.from(encounters)
+			.where(eq(encounters.id, params.id))
+			.limit(1);
+
+		if (!existingEncounter) {
+			return json({ message: 'Encounter not found' }, { status: 404 });
+		}
+
+		if (locals.user.role === 'dokter' && existingEncounter.doctor_id !== locals.user.id) {
+			return json({ message: 'Anda hanya dapat mengedit encounter milik Anda sendiri.' }, { status: 403 });
+		}
+
+		if (locals.user.role === 'suster') {
+			const [assigned] = await db.select({ doctor_id: doctorSuster.doctor_id })
+				.from(doctorSuster)
+				.where(and(
+					eq(doctorSuster.suster_id, locals.user.id),
+					eq(doctorSuster.doctor_id, existingEncounter.doctor_id)
+				))
+				.limit(1);
+
+			if (!assigned) {
+				return json({ message: 'Anda hanya dapat mengedit encounter dari dokter yang ditugaskan kepada Anda.' }, { status: 403 });
+			}
+		}
+
 		const body = await request.json();
 
 		const updateData = {};

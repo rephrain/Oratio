@@ -20,6 +20,7 @@
 	let tableStatusFilter = "";
 	let tableDoctorFilter = ""; // This will now store doctor_id
 	let doctors = [];
+	let assignedDoctorIds = new Set();
 	let searchQuery = "";
 
 	const filterTypeOptions = [
@@ -172,8 +173,21 @@
 		}
 	}
 
+	async function loadAssignedDoctors() {
+		try {
+			const res = await fetch("/api/dashboard/suster/doctors");
+			if (!res.ok) return;
+			const data = await res.json();
+			assignedDoctorIds = new Set(
+				(data.data || []).map((d) => d.doctor_id),
+			);
+		} catch (err) {
+			console.error("Failed to load assigned doctors:", err);
+		}
+	}
+
 	onMount(async () => {
-		await loadDoctors();
+		await Promise.all([loadDoctors(), loadAssignedDoctors()]);
 		await loadEncounters();
 	});
 
@@ -598,17 +612,20 @@
 												>
 												SOAP
 											</a>
-											<a
-												href="/suster/{row.encounter?.id}"
-												class="text-[#E11D48] hover:text-[#E11D48]/80 font-semibold text-xs uppercase tracking-wider bg-[#E11D48]/10 px-3 py-1.5 rounded flex items-center gap-1 hover:bg-[#E11D48]/20 transition-colors border border-[#E11D48]/20 shadow-sm"
-												on:click|stopPropagation
-											>
-												<span
-													class="material-symbols-outlined text-[16px]"
-													>visibility</span
+											{#if assignedDoctorIds.has(row.encounter?.doctor_id)}
+												<a
+													href="/suster/{row.encounter
+														?.id}"
+													class="text-[#E11D48] hover:text-[#E11D48]/80 font-semibold text-xs uppercase tracking-wider bg-[#E11D48]/10 px-3 py-1.5 rounded flex items-center gap-1 hover:bg-[#E11D48]/20 transition-colors border border-[#E11D48]/20 shadow-sm"
+													on:click|stopPropagation
 												>
-												View
-											</a>
+													<span
+														class="material-symbols-outlined text-[16px]"
+														>visibility</span
+													>
+													View
+												</a>
+											{/if}
 										</div>
 									</td>
 								</tr>

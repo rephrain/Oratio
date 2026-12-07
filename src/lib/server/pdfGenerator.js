@@ -3,6 +3,38 @@ import path from 'path';
 import os from 'os';
 import puppeteer from 'puppeteer';
 
+//  TEMPORARY placeholder PDF ─────────────────────────────────────────────
+// Returned instead of a rendered document while PDF generation is being reworked.
+// Set PDF_PLACEHOLDER=0 in the environment to re-enable real generation.
+const PDF_PLACEHOLDER_MODE = process.env.PDF_PLACEHOLDER !== '0';
+
+function buildPlaceholderPdf() {
+    const esc = (s) => s.replace(/[\\()]/g, '\\$&');
+    const content =
+        'BT /F1 22 Tf 60 760 Td (' + esc('Document temporarily unavailable') + ') Tj ET\n' +
+        'BT /F1 12 Tf 60 725 Td (' + esc('PDF generation is currently being upgraded.') + ') Tj ET\n' +
+        'BT /F1 12 Tf 60 705 Td (' + esc('Please try again later or contact the clinic administrator.') + ') Tj ET\n' +
+        'BT /F1 9 Tf 60 60 Td (' + esc('ORATIO CLINIC - placeholder document') + ') Tj ET\n';
+    const objs = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}endstream`
+    ];
+    let out = '%PDF-1.4\n';
+    const offsets = [];
+    objs.forEach((body, i) => {
+        offsets.push(Buffer.byteLength(out, 'latin1'));
+        out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    });
+    const xref = Buffer.byteLength(out, 'latin1');
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    offsets.forEach(o => { out += String(o).padStart(10, '0') + ' 00000 n \n'; });
+    out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    return Buffer.from(out, 'latin1');
+}
+const PLACEHOLDER_PDF = buildPlaceholderPdf();
 //  Shared Chromium + serialized job queue ──────────────────────────────────
 // One long-lived browser for all PDF generators. Jobs run one at a time
 // (concurrency 1); each job gets its own page, always closed afterwards.
@@ -140,7 +172,7 @@ function withPdfPage(fn) {
 
 // Call once at server start (not during build) so the first real request is warm.
 export function warmPdfBrowser() {
-    if (DISABLE_PDF_GENERATION) return Promise.resolve();
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return Promise.resolve();
     return enqueue(async () => {
         const t0 = Date.now();
         const browser = await getBrowser();
@@ -253,7 +285,7 @@ const MINIMAL_PDF = Buffer.from(
 );
 
 export async function generatePatientProfilePdf(data) {
-    if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return PLACEHOLDER_PDF;
     const { patient, allergies = [], diseases = [], medications = [] } = data;
     const logo = getLogoBase64();
     const bpStatus = fmtBpStatus(patient.tekanan_darah);
@@ -850,7 +882,7 @@ export async function generatePatientProfilePdf(data) {
 }
 
 export async function generateSoapFormPdf(data) {
-    if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return PLACEHOLDER_PDF;
     const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], rxText } = data;
     const logo = getLogoBase64();
     const sysRef = `ORATIO-CLINIC-ENC-${encounter.id}`;
@@ -1476,7 +1508,7 @@ function renderOdontogramChartHtml(odontogramMap) {
 }
 
 export async function generateSoapWhoFormPdf(data) {
-    if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return PLACEHOLDER_PDF;
     const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], rxText, odontograms = [], odontogramDetails = [] } = data;
     const logo = getLogoBase64();
     const sysRef = `ORATIO-CLINIC-WHO-${encounter.id}`;
@@ -1990,7 +2022,7 @@ export async function generateSoapWhoFormPdf(data) {
 
 
 export async function generatePaymentReceiptPdf(data) {
-    if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return PLACEHOLDER_PDF;
     const { payment, encounter, patient, doctor, cashier, items = [] } = data;
     const logo = getLogoBase64();
     const sysRef = `INV-${new Date().getFullYear()}-${payment.id.toString().split('-')[0].toUpperCase()}`;

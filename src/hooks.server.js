@@ -1,9 +1,13 @@
 process.env.TZ = 'Asia/Jakarta';
-import '$lib/server/cron.js'; 
+import '$lib/server/cron.js';
 import { verifyToken, rotateRefreshToken, revokeAllUserSessions } from '$lib/server/auth.js';
 import { db } from '$lib/server/db/index.js';
 import { users } from '$lib/server/db/schema.js';
 import { eq } from 'drizzle-orm';
+import { building } from '$app/environment';
+import { warmPdfBrowser } from '$lib/server/pdfGenerator.js';
+
+if (!building) warmPdfBrowser(); // intentionally not awaited
 
 const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/auth/refresh'];
 const ROLE_PATHS = {
@@ -80,8 +84,8 @@ export async function handle({ event, resolve }) {
 		[dbUser] = await db.select().from(users).where(eq(users.id, payload.sub)).limit(1);
 	} catch (err) {
 		console.error('[Hooks] Database error:', err);
-		return new Response(JSON.stringify({ 
-			error: 'Internal Server Error', 
+		return new Response(JSON.stringify({
+			error: 'Internal Server Error',
 			message: err.message,
 			stack: err.stack,
 			payload_sub: payload.sub

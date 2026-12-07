@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import puppeteer from 'puppeteer';
 
 //  Shared Chromium + serialized job queue ──────────────────────────────────
@@ -22,35 +23,78 @@ function isAlive(b) {
     return !!b && (typeof b.connected === 'boolean' ? b.connected : b.isConnected());
 }
 
+// IMPORTANT: this refactor addresses browser lifecycle and concurrency. It does
+// NOT prove the underlying NAS I/O issue is fixed. Still verify that Chromium
+// launches reliably and that the first PDF request succeeds on a cold browser.
+
+const PDF_MAX_JOBS_PER_BROWSER = Number(process.env.PDF_MAX_JOBS_PER_BROWSER) || 200;
+const PDF_IDLE_CLOSE_MS = process.env.PDF_IDLE_CLOSE_MS !== undefined
+    ? Number(process.env.PDF_IDLE_CLOSE_MS) : 15 * 60 * 1000; // 0 = never close
+let jobsOnBrowser = 0;
+let idleTimer = null;
+
 // Only called from inside the queue, so launches can never overlap.
 async function getBrowser() {
     if (isAlive(sharedBrowser)) return sharedBrowser;
     await discardBrowser();
-    const b = await puppeteer.launch({
-        headless: "new",
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-gpu'
-        ],
-        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined
-    });
+    const t0 = Date.now();
+    // Profile + cache on LOCAL disk (never a NAS mount), fresh per launch.
+    const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oratio-pdf-'));
+    const cleanup = () => { try { fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* ignore */ } };
+    let b;
+    try {
+        b = await puppeteer.launch({
+            headless: "new",
+            userDataDir: profileDir,
+            args: [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--disable-dev-shm-usage',
+                '--disable-gpu',
+                '--no-first-run',
+                '--no-default-browser-check',
+                '--disable-extensions',
+                '--disable-background-networking',
+                '--disable-component-update',
+                '--disable-default-apps',
+                '--disable-sync',
+                '--disable-translate',
+                '--metrics-recording-only',
+                '--mute-audio'
+            ],
+            executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined
+        });
+    } catch (err) {
+        cleanup();
+        console.error(`[PDF] Chromium launch FAILED after ${Date.now() - t0}ms:`, err?.message || err);
+        throw err;
+    }
     b.on('disconnected', () => {
         if (sharedBrowser === b) sharedBrowser = null;
+        cleanup();
     });
     sharedBrowser = b;
+    jobsOnBrowser = 0;
+    console.log(`[PDF] Chromium launched in ${Date.now() - t0}ms`);
     return b;
 }
 
 async function discardBrowser() {
+    clearTimeout(idleTimer);
     const b = sharedBrowser;
     sharedBrowser = null;
+    jobsOnBrowser = 0;
     if (!b) return;
     try { await b.close(); } catch { /* already dead */ }
     try { b.process()?.kill('SIGKILL'); } catch { /* ignore */ }
 }
 
+function scheduleIdleClose() {
+    clearTimeout(idleTimer);
+    if (!PDF_IDLE_CLOSE_MS) return;
+    idleTimer = setTimeout(() => { enqueue(() => discardBrowser()).catch(() => {}); }, PDF_IDLE_CLOSE_MS);
+    idleTimer.unref?.();
+}
 function enqueue(job) {
     const run = queueTail.then(() => job());
     queueTail = run.catch(() => { }); // a failed job must not break the chain
@@ -59,10 +103,13 @@ function enqueue(job) {
 
 function withPdfPage(fn) {
     return enqueue(async () => {
+        clearTimeout(idleTimer);
+        const t0 = Date.now();
         const browser = await getBrowser();
         const page = await browser.newPage();
         let timer;
         let timedOut = false;
+        let ok = false;
         try {
             page.on('requestfailed', req => console.error('[PDF REQUEST FAILED]', req.url(), req.failure()?.errorText || ''));
             page.on('response', res => { if (res.status() >= 400) console.error('[PDF RESPONSE ERROR]', res.status(), res.url()); });
@@ -73,20 +120,37 @@ function withPdfPage(fn) {
                     reject(new Error(`PDF job timed out after ${PDF_JOB_TIMEOUT_MS}ms`));
                 }, PDF_JOB_TIMEOUT_MS);
             });
-            return await Promise.race([fn(page), timeout]);
+            const result = await Promise.race([fn(page), timeout]);
+            ok = true;
+            return result;
         } finally {
             clearTimeout(timer);
-            if (timedOut) {
-                // Browser is considered unhealthy: recycle it instead of
-                // trusting page.close() on a hung page.
+            jobsOnBrowser++;
+            if (timedOut || jobsOnBrowser >= PDF_MAX_JOBS_PER_BROWSER) {
+                // Hung page or recycle threshold: replace the browser.
                 await discardBrowser();
             } else {
-                await page.close().catch(() => { });
+                await page.close().catch(() => {});
             }
+            console.log(`[PDF] job ${ok ? 'ok' : 'FAILED'} in ${Date.now() - t0}ms`);
+            scheduleIdleClose();
         }
     });
 }
 
+// Call once at server start (not during build) so the first real request is warm.
+export function warmPdfBrowser() {
+    if (DISABLE_PDF_GENERATION) return Promise.resolve();
+    return enqueue(async () => {
+        const t0 = Date.now();
+        const browser = await getBrowser();
+        const page = await browser.newPage();
+        try { await page.setContent('<html><body>warm</body></html>', { waitUntil: 'load', timeout: 30000 }); }
+        finally { await page.close().catch(() => {}); }
+        console.log(`[PDF] warm-up done in ${Date.now() - t0}ms`);
+        scheduleIdleClose();
+    }).catch(err => console.error('[PDF] warm-up failed:', err?.message || err));
+}
 // Don't orphan Chromium if Node exits. Sync-only is allowed in 'exit'.
 process.once('exit', () => {
     try { sharedBrowser?.process()?.kill('SIGKILL'); } catch { /* ignore */ }

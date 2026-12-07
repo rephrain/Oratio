@@ -10,36 +10,36 @@ return {
 	assets: new Set(["fonts/Roboto-BoldItalic.ttf","fonts/Roboto-Italic.ttf","fonts/Roboto-Medium.ttf","fonts/Roboto-Regular.ttf","logo.png"]),
 	mimeTypes: {".ttf":"font/ttf",".png":"image/png"},
 	_: {
-		client: {"start":"_app/immutable/entry/start.527ea244.js","app":"_app/immutable/entry/app.6ad5dc62.js","imports":["_app/immutable/entry/start.527ea244.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/singletons.42a84e4f.js","_app/immutable/chunks/index.87639c41.js","_app/immutable/chunks/paths.a81d369a.js","_app/immutable/entry/app.6ad5dc62.js","_app/immutable/chunks/preload-helper.a4192956.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/index.53af2136.js"],"stylesheets":[],"fonts":[]},
+		client: {"start":"_app/immutable/entry/start.44a1d229.js","app":"_app/immutable/entry/app.bad3d6b7.js","imports":["_app/immutable/entry/start.44a1d229.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/singletons.35e491a8.js","_app/immutable/chunks/index.87639c41.js","_app/immutable/chunks/paths.65acdc5e.js","_app/immutable/entry/app.bad3d6b7.js","_app/immutable/chunks/preload-helper.a4192956.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/index.53af2136.js"],"stylesheets":[],"fonts":[]},
 		nodes: [
-			__memo(() => import('./chunks/0-86cfd343.js')),
-			__memo(() => import('./chunks/1-3e4428c2.js')),
-			__memo(() => import('./chunks/2-9e50de68.js')),
-			__memo(() => import('./chunks/3-bca025a9.js')),
-			__memo(() => import('./chunks/4-a71f49a7.js')),
-			__memo(() => import('./chunks/5-58a3c833.js')),
+			__memo(() => import('./chunks/0-f4c8ac9b.js')),
+			__memo(() => import('./chunks/1-acacc53b.js')),
+			__memo(() => import('./chunks/2-545004fc.js')),
+			__memo(() => import('./chunks/3-06661de3.js')),
+			__memo(() => import('./chunks/4-d695ab7a.js')),
+			__memo(() => import('./chunks/5-f2f3469f.js')),
 			__memo(() => import('./chunks/6-465a8531.js')),
-			__memo(() => import('./chunks/7-2e6a9c7d.js')),
-			__memo(() => import('./chunks/8-74a31b3b.js')),
-			__memo(() => import('./chunks/9-a8ca8136.js')),
-			__memo(() => import('./chunks/10-e8b16205.js')),
-			__memo(() => import('./chunks/11-a72095e6.js')),
-			__memo(() => import('./chunks/12-d483a0a8.js')),
-			__memo(() => import('./chunks/13-02a0bdfa.js')),
-			__memo(() => import('./chunks/14-1b4a15e0.js')),
-			__memo(() => import('./chunks/15-d249a8fd.js')),
-			__memo(() => import('./chunks/16-dcd0684f.js')),
-			__memo(() => import('./chunks/17-fd845a09.js')),
-			__memo(() => import('./chunks/18-cf6abf95.js')),
-			__memo(() => import('./chunks/19-40b1a0b1.js')),
-			__memo(() => import('./chunks/20-c0960bfb.js')),
-			__memo(() => import('./chunks/21-53b524b0.js')),
-			__memo(() => import('./chunks/22-8591f303.js')),
-			__memo(() => import('./chunks/23-16b405a1.js')),
-			__memo(() => import('./chunks/24-bf0dc34a.js')),
-			__memo(() => import('./chunks/25-7dba6135.js')),
-			__memo(() => import('./chunks/26-93bea6b0.js')),
-			__memo(() => import('./chunks/27-b3c745aa.js'))
+			__memo(() => import('./chunks/7-605ef866.js')),
+			__memo(() => import('./chunks/8-a9a4bdc4.js')),
+			__memo(() => import('./chunks/9-b3a188f1.js')),
+			__memo(() => import('./chunks/10-75a9102f.js')),
+			__memo(() => import('./chunks/11-f9f8f6fd.js')),
+			__memo(() => import('./chunks/12-e12d523c.js')),
+			__memo(() => import('./chunks/13-a338da2f.js')),
+			__memo(() => import('./chunks/14-a47edc95.js')),
+			__memo(() => import('./chunks/15-b1f05d48.js')),
+			__memo(() => import('./chunks/16-cb5701ea.js')),
+			__memo(() => import('./chunks/17-3c311778.js')),
+			__memo(() => import('./chunks/18-36e44f17.js')),
+			__memo(() => import('./chunks/19-a80d283d.js')),
+			__memo(() => import('./chunks/20-c27f8cbb.js')),
+			__memo(() => import('./chunks/21-1052ec27.js')),
+			__memo(() => import('./chunks/22-25392270.js')),
+			__memo(() => import('./chunks/23-8424e6c7.js')),
+			__memo(() => import('./chunks/24-ee2a1550.js')),
+			__memo(() => import('./chunks/25-f68e702f.js')),
+			__memo(() => import('./chunks/26-06c7e805.js')),
+			__memo(() => import('./chunks/27-8f77b3e4.js'))
 		],
 		routes: [
 			{
@@ -292,7 +292,7 @@ return {
 				pattern: /^\/api\/encounters\/([^/]+?)\/pdf\/?$/,
 				params: [{"name":"id","optional":false,"rest":false,"chained":false}],
 				page: null,
-				endpoint: __memo(() => import('./chunks/_server-1f43792e.js'))
+				endpoint: __memo(() => import('./chunks/_server-df26ab70.js'))
 			},
 			{
 				id: "/api/geonames",
@@ -313,14 +313,14 @@ return {
 				pattern: /^\/api\/patients\/?$/,
 				params: [],
 				page: null,
-				endpoint: __memo(() => import('./chunks/_server-0ba49101.js'))
+				endpoint: __memo(() => import('./chunks/_server-b8885413.js'))
 			},
 			{
 				id: "/api/patients/[id]",
 				pattern: /^\/api\/patients\/([^/]+?)\/?$/,
 				params: [{"name":"id","optional":false,"rest":false,"chained":false}],
 				page: null,
-				endpoint: __memo(() => import('./chunks/_server-67ac93a8.js'))
+				endpoint: __memo(() => import('./chunks/_server-42fa746c.js'))
 			},
 			{
 				id: "/api/patients/[id]/medical-background",
@@ -334,7 +334,7 @@ return {
 				pattern: /^\/api\/patients\/([^/]+?)\/pdf\/?$/,
 				params: [{"name":"id","optional":false,"rest":false,"chained":false}],
 				page: null,
-				endpoint: __memo(() => import('./chunks/_server-a66a1c56.js'))
+				endpoint: __memo(() => import('./chunks/_server-4087f79e.js'))
 			},
 			{
 				id: "/api/payments",
@@ -348,7 +348,7 @@ return {
 				pattern: /^\/api\/payments\/([^/]+?)\/pdf\/?$/,
 				params: [{"name":"id","optional":false,"rest":false,"chained":false}],
 				page: null,
-				endpoint: __memo(() => import('./chunks/_server-9335c359.js'))
+				endpoint: __memo(() => import('./chunks/_server-31619826.js'))
 			},
 			{
 				id: "/api/pdf",

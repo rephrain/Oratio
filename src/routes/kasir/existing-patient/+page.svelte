@@ -18,7 +18,7 @@
 	let patientMedicalBackground = null;
 	let loadingMedical = false;
 
-	$: activeDoctorsCount = doctors.filter(d => d.has_active_shift).length;
+	$: activeDoctorsCount = doctors.filter((d) => d.has_active_shift).length;
 
 	$: personalDiseases =
 		patientMedicalBackground?.diseases?.filter(
@@ -90,7 +90,7 @@
 			doctors = data.doctors || [];
 			doctorOptions = doctors.map((d) => ({
 				value: d.id,
-				label: `drg. ${d.name}`,
+				label: `${d.name}`,
 				sublabel: d.doctor_code || "General Dentist",
 				meta: {
 					profile_image_url: d.profile_image_url,

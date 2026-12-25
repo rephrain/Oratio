@@ -1,17 +1,20 @@
 import { j as json } from './index-d7f43214.js';
-import { d as db, p as patients, g as patientDiseaseHistory, h as patientAllergy, i as patientMedication, j as documents } from './index3-00b663af.js';
+import { d as db, p as patients, g as patientDiseaseHistory, h as patientAllergy, i as patientMedication, j as documents } from './index3-3f721501.js';
 import { or, ilike, sql, eq, asc, desc } from 'drizzle-orm';
 import { b as generatePatientProfilePdf } from './pdfGenerator-5a7fe18f.js';
 import fs from 'fs';
 import path from 'path';
 import { b as emitPatientEvent } from './realtimeService-1524a541.js';
-import { g as getOrCreateTerminology } from './terminology-7514ead4.js';
+import { g as getOrCreateTerminology } from './terminology-cdf69725.js';
+import { b as ALLERGY_CATEGORIES } from './constants-fac545e2.js';
+import { v as validateNIK } from './validators-e94e54bf.js';
 import 'postgres';
 import 'drizzle-orm/postgres-js';
 import 'drizzle-orm/pg-core';
 import 'puppeteer';
 import './realtimeEventBus-093e17ac.js';
 
+const VALID_ALLERGY_CATEGORIES = new Set(ALLERGY_CATEGORIES.map((c) => c.code));
 async function GET({ url }) {
   const search = url.searchParams.get("search") || "";
   const page = parseInt(url.searchParams.get("page") || "1");
@@ -37,6 +40,16 @@ async function GET({ url }) {
 }
 async function POST({ request, locals }) {
   const body = await request.json();
+  const nik = String(body.nik || "").trim();
+  if (nik && !validateNIK(nik))
+    return json({ error: "NIK harus 16 digit" }, { status: 400 });
+  if (Array.isArray(body.allergies)) {
+    for (const a of body.allergies) {
+      if ((a.substance_code || a.substance_display) && !VALID_ALLERGY_CATEGORIES.has(a.category)) {
+        return json({ error: "Kategori alergi wajib dipilih (Food, Medication, Environment, atau Biologic)" }, { status: 400 });
+      }
+    }
+  }
   const [{ maxNum }] = await db.select({
     maxNum: sql`COALESCE(MAX(CASE WHEN ${patients.id} ~ '^O[0-9]+$' THEN CAST(SUBSTRING(${patients.id}, 2) AS INTEGER) ELSE 0 END), 0)`
   }).from(patients);
@@ -51,7 +64,7 @@ async function POST({ request, locals }) {
   }
   const [patient] = await db.insert(patients).values({
     id: newId,
-    nik: body.nik && body.nik.trim() ? body.nik.trim() : null,
+    nik: nik || null,
     nama_lengkap: body.nama_lengkap,
     birth_date: body.birth_date,
     birthplace: body.birthplace,
@@ -95,8 +108,10 @@ async function POST({ request, locals }) {
       await db.insert(patientAllergy).values({
         patient_id: newId,
         substance_id: substanceId,
+        category: a.category,
         reaction: a.reaction_code || null,
-        reaction_display: a.reaction_display || null
+        reaction_display: a.reaction_display || null,
+        recorded_by: locals?.user?.id || null
       });
     }
   }
@@ -157,11 +172,15 @@ async function POST({ request, locals }) {
     await db.update(patients).set({ profile_document_id: doc.id }).where(eq(patients.id, newId));
     console.log(`[PDF] Patient profile PDF generated: ${filePath}`);
   } catch (pdfErr) {
-    console.error("[PDF] Failed to generate patient profile PDF:", pdfErr);
+    console.error("[PDF] Failed to generate patient profile PDF");
   }
   emitPatientEvent("patient_created", newId, { patient }, locals?.user?.id);
   return json({ patient }, { status: 201 });
 }
 
 export { GET, POST };
+<<<<<<<< HEAD:build/server/chunks/_server-b8885413.js
 //# sourceMappingURL=_server-b8885413.js.map
+========
+//# sourceMappingURL=_server-3df6534e.js.map
+>>>>>>>> a993ea6 (Finish SATUSEHAT Integration):build/server/chunks/_server-3df6534e.js

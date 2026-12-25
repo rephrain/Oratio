@@ -1,17 +1,22 @@
 import { j as json } from './index-d7f43214.js';
-import { d as db, p as patients, g as patientDiseaseHistory, t as terminologyMaster, h as patientAllergy, i as patientMedication, j as documents } from './index3-00b663af.js';
+import { d as db, p as patients, g as patientDiseaseHistory, t as terminologyMaster, h as patientAllergy, i as patientMedication, j as documents } from './index3-3f721501.js';
 import { eq } from 'drizzle-orm';
 import { b as generatePatientProfilePdf } from './pdfGenerator-5a7fe18f.js';
 import fs from 'fs';
 import path from 'path';
 import { b as emitPatientEvent } from './realtimeService-1524a541.js';
-import { g as getOrCreateTerminology } from './terminology-7514ead4.js';
+import { g as getOrCreateTerminology } from './terminology-cdf69725.js';
+import { b as ALLERGY_CATEGORIES } from './constants-fac545e2.js';
+import { v as validateNIK } from './validators-e94e54bf.js';
+import { s as syncPatientAllergiesToSatusehat, e as syncPatientMedicationsToSatusehat } from './satusehat-695217e7.js';
 import 'postgres';
 import 'drizzle-orm/postgres-js';
 import 'drizzle-orm/pg-core';
 import 'puppeteer';
 import './realtimeEventBus-093e17ac.js';
+import './shared-server-b7e48788.js';
 
+const VALID_ALLERGY_CATEGORIES = new Set(ALLERGY_CATEGORIES.map((c) => c.code));
 async function GET({ params }) {
   const { id } = params;
   try {
@@ -29,6 +34,7 @@ async function GET({ params }) {
     }).from(patientDiseaseHistory).leftJoin(terminologyMaster, eq(patientDiseaseHistory.terminology_id, terminologyMaster.id)).where(eq(patientDiseaseHistory.patient_id, id));
     const allergies = await db.select({
       id: patientAllergy.id,
+      category: patientAllergy.category,
       reaction_code: patientAllergy.reaction,
       reaction_display: patientAllergy.reaction_display,
       substance_code: terminologyMaster.code,
@@ -49,20 +55,32 @@ async function GET({ params }) {
       medications
     });
   } catch (error) {
-    console.error(error);
+    console.error("Failed to fetch patient detail");
     return json({ error: "Failed to fetch patient detail" }, { status: 500 });
   }
 }
 async function PUT({ params, request, locals }) {
   const { id } = params;
   const body = await request.json();
+  const nik = String(body.nik || "").trim();
+  if (nik && !validateNIK(nik))
+    return json({ error: "NIK harus 16 digit" }, { status: 400 });
   try {
+    if (Array.isArray(body.allergies)) {
+      for (const a of body.allergies) {
+        if ((a.substance_code || a.substance_display) && !VALID_ALLERGY_CATEGORIES.has(a.category)) {
+          return json({ error: "Kategori alergi wajib dipilih (Food, Medication, Environment, atau Biologic)" }, { status: 400 });
+        }
+      }
+    }
     const [existingPatient] = await db.select().from(patients).where(eq(patients.id, id)).limit(1);
     if (!existingPatient) {
       return json({ error: "Patient not found" }, { status: 404 });
     }
+    const nikChanged = nik !== String(existingPatient.nik || "").trim();
     const [patient] = await db.update(patients).set({
-      nik: body.nik && body.nik.trim() ? body.nik.trim() : null,
+      nik: nik || null,
+      ...nikChanged ? { ihs_number: null, ihs_lookup_status: null, ihs_checked_at: null } : {},
       nama_lengkap: body.nama_lengkap,
       birth_date: body.birth_date,
       birthplace: body.birthplace,
@@ -99,21 +117,72 @@ async function PUT({ params, request, locals }) {
         });
       }
     }
+    const existingAllergies = await db.select({
+      substance_id: patientAllergy.substance_id,
+      satusehat_id: patientAllergy.satusehat_id,
+      satusehat_sent_at: patientAllergy.satusehat_sent_at,
+      category: patientAllergy.category,
+      reaction: patientAllergy.reaction,
+      reaction_display: patientAllergy.reaction_display,
+      created_at: patientAllergy.created_at
+    }).from(patientAllergy).where(eq(patientAllergy.patient_id, id));
+    const existingBySubstance = /* @__PURE__ */ new Map();
+    for (const row of existingAllergies) {
+      if (row.substance_id)
+        existingBySubstance.set(row.substance_id, row);
+    }
     await db.delete(patientAllergy).where(eq(patientAllergy.patient_id, id));
+    const allergyIdsToSync = [];
     if (body.allergies && Array.isArray(body.allergies)) {
       for (const a of body.allergies) {
         if (!a.substance_code || !a.substance_display)
           continue;
         const substanceId = await getOrCreateTerminology(a.substance_code, a.substance_display, "SNOMED");
-        await db.insert(patientAllergy).values({
+        const prev = existingBySubstance.get(substanceId);
+        const reactionCode = a.reaction_code || null;
+        const reactionDisplay = a.reaction_display || null;
+        const [inserted] = await db.insert(patientAllergy).values({
           patient_id: id,
           substance_id: substanceId,
-          reaction: a.reaction_code || null,
-          reaction_display: a.reaction_display || null
-        });
+          category: a.category,
+          reaction: reactionCode,
+          reaction_display: reactionDisplay,
+          recorded_by: locals?.user?.id || null,
+          satusehat_id: prev?.satusehat_id || null,
+          satusehat_sent_at: prev?.satusehat_sent_at || null,
+          ...prev?.created_at ? { created_at: prev.created_at } : {}
+        }).returning({ id: patientAllergy.id });
+        const isChanged = !prev || !prev.satusehat_id || prev.category !== a.category || (prev.reaction || null) !== reactionCode || (prev.reaction_display || null) !== reactionDisplay;
+        if (inserted?.id && isChanged) {
+          allergyIdsToSync.push(inserted.id);
+        }
+      }
+    }
+    if (allergyIdsToSync.length > 0) {
+      await syncPatientAllergiesToSatusehat({
+        patientId: id,
+        allergyIds: allergyIdsToSync
+      });
+    }
+    const existingMeds = await db.select({
+      terminology_id: patientMedication.terminology_id,
+      encounter_id: patientMedication.encounter_id,
+      clinical_status: patientMedication.clinical_status,
+      satusehat_medication_id: patientMedication.satusehat_medication_id,
+      satusehat_id: patientMedication.satusehat_id,
+      satusehat_sent_at: patientMedication.satusehat_sent_at,
+      dosage: patientMedication.dosage,
+      note: patientMedication.note,
+      created_at: patientMedication.created_at
+    }).from(patientMedication).where(eq(patientMedication.patient_id, id));
+    const existingMedByTerm = /* @__PURE__ */ new Map();
+    for (const row of existingMeds) {
+      if (row.terminology_id && !existingMedByTerm.has(row.terminology_id)) {
+        existingMedByTerm.set(row.terminology_id, row);
       }
     }
     await db.delete(patientMedication).where(eq(patientMedication.patient_id, id));
+    const medIdsToSync = [];
     if (body.medications && Array.isArray(body.medications)) {
       for (const m of body.medications) {
         const kfaCode = m.kfa_code || m.code || null;
@@ -123,14 +192,34 @@ async function PUT({ params, request, locals }) {
         if (kfaCode && productName) {
           termId = await getOrCreateTerminology(kfaCode, productName, "KFA");
         }
-        await db.insert(patientMedication).values({
+        const prev = termId ? existingMedByTerm.get(termId) : null;
+        const dosageVal = m.dosage || null;
+        const noteVal = m.note || null;
+        const clinicalStatus = m.clinical_status || prev?.clinical_status || "active";
+        const [inserted] = await db.insert(patientMedication).values({
           patient_id: id,
+          encounter_id: prev?.encounter_id || null,
           terminology_id: termId,
           dosage_form: dosageForm,
-          dosage: m.dosage || null,
-          note: m.note || null
-        });
+          dosage: dosageVal,
+          note: noteVal,
+          clinical_status: clinicalStatus,
+          satusehat_medication_id: prev?.satusehat_medication_id || null,
+          satusehat_id: prev?.satusehat_id || null,
+          satusehat_sent_at: prev?.satusehat_sent_at || null,
+          ...prev?.created_at ? { created_at: prev.created_at } : {}
+        }).returning({ id: patientMedication.id });
+        const isChanged = !prev || !prev.satusehat_id || (prev.dosage || null) !== dosageVal || (prev.note || null) !== noteVal || (prev.clinical_status || "active") !== clinicalStatus;
+        if (inserted?.id && termId && isChanged) {
+          medIdsToSync.push(inserted.id);
+        }
       }
+    }
+    if (medIdsToSync.length > 0) {
+      await syncPatientMedicationsToSatusehat({
+        patientId: id,
+        medicationIds: medIdsToSync
+      });
     }
     try {
       const pdfAllergies = (body.allergies || []).filter((a) => a.substance_display).map((a) => ({
@@ -184,10 +273,14 @@ async function PUT({ params, request, locals }) {
     emitPatientEvent("patient_updated", id, { patient }, locals?.user?.id);
     return json({ success: true, patient });
   } catch (error) {
-    console.error("Failed to update patient:", error);
+    console.error("Failed to update patient");
     return json({ error: "Failed to update patient" }, { status: 500 });
   }
 }
 
 export { GET, PUT };
+<<<<<<<< HEAD:build/server/chunks/_server-42fa746c.js
 //# sourceMappingURL=_server-42fa746c.js.map
+========
+//# sourceMappingURL=_server-f836a088.js.map
+>>>>>>>> a993ea6 (Finish SATUSEHAT Integration):build/server/chunks/_server-f836a088.js

@@ -22,12 +22,12 @@ function getJwtSecret() {
 	_jwtSecret = new TextEncoder().encode(raw || 'dev-secret-change-in-production');
 	return _jwtSecret;
 }
-const ACCESS_TOKEN_EXPIRY = '8h';
-const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const PERSISTENT_COOKIE_MAX_AGE = 400 * 24 * 60 * 60; // 400 days (browser max)
+const REFRESH_TOKEN_TTL_MS = PERSISTENT_COOKIE_MAX_AGE * 1000;
 const CONCURRENCY_GRACE_PERIOD_MS = 15 * 1000; // 15 seconds grace window for concurrent refreshes
 
 /**
- * Creates a short-lived JWT access token containing required claims (sub, role, iat, exp, jti).
+ * Creates a non-expiring JWT access token containing required claims (sub, role, iat, jti).
  */
 export async function createToken(user) {
 	const jti = crypto.randomUUID();
@@ -43,7 +43,6 @@ export async function createToken(user) {
 	return await new SignJWT(payload)
 		.setProtectedHeader({ alg: 'HS256' })
 		.setIssuedAt()
-		.setExpirationTime(ACCESS_TOKEN_EXPIRY)
 		.sign(getJwtSecret());
 }
 

@@ -43,8 +43,11 @@ declare module '$env/static/private' {
 	export const ENABLE_CRON: string;
 	export const TZ: string;
 	export const ALLUSERSPROFILE: string;
+<<<<<<< HEAD
 	export const ANDROID_SDK_HOME: string;
 	export const ANTIGRAVITY_CLI_ALIAS: string;
+=======
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 	export const APPDATA: string;
 	export const CHROME_CRASHPAD_PIPE_NAME: string;
 	export const COLOR: string;
@@ -54,12 +57,24 @@ declare module '$env/static/private' {
 	export const COMPUTERNAME: string;
 	export const ComSpec: string;
 	export const DriverData: string;
+<<<<<<< HEAD
 	export const EDITOR: string;
 	export const EFC_6816: string;
 	export const FPS_BROWSER_APP_PROFILE_STRING: string;
 	export const FPS_BROWSER_USER_PROFILE_STRING: string;
 	export const GIT_ASKPASS: string;
 	export const HOME: string;
+=======
+	export const EFC_17360_1262719628: string;
+	export const EFC_17360_1592913036: string;
+	export const EFC_17360_2283032206: string;
+	export const EFC_17360_3789132940: string;
+	export const EFC_17360_4126798990: string;
+	export const ELECTRON_NO_ASAR: string;
+	export const ELECTRON_RUN_AS_NODE: string;
+	export const FPS_BROWSER_APP_PROFILE_STRING: string;
+	export const FPS_BROWSER_USER_PROFILE_STRING: string;
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 	export const HOMEDRIVE: string;
 	export const HOMEPATH: string;
 	export const INIT_CWD: string;
@@ -105,15 +120,21 @@ declare module '$env/static/private' {
 	export const ProgramData: string;
 	export const ProgramFiles: string;
 	export const ProgramW6432: string;
+<<<<<<< HEAD
 	export const PROMPT: string;
+=======
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 	export const PSModulePath: string;
 	export const PUBLIC: string;
 	export const SESSIONNAME: string;
 	export const SystemDrive: string;
 	export const SystemRoot: string;
 	export const TEMP: string;
+<<<<<<< HEAD
 	export const TERM_PROGRAM: string;
 	export const TERM_PROGRAM_VERSION: string;
+=======
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 	export const TMP: string;
 	export const USERDOMAIN: string;
 	export const USERDOMAIN_ROAMINGPROFILE: string;
@@ -127,6 +148,10 @@ declare module '$env/static/private' {
 	export const VSCODE_INJECTION: string;
 	export const VSCODE_PYTHON_AUTOACTIVATE_GUARD: string;
 	export const windir: string;
+<<<<<<< HEAD
+=======
+	export const ZES_ENABLE_SYSMAN: string;
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 }
 
 /**
@@ -173,8 +198,11 @@ declare module '$env/dynamic/private' {
 		ENABLE_CRON: string;
 		TZ: string;
 		ALLUSERSPROFILE: string;
+<<<<<<< HEAD
 		ANDROID_SDK_HOME: string;
 		ANTIGRAVITY_CLI_ALIAS: string;
+=======
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 		APPDATA: string;
 		CHROME_CRASHPAD_PIPE_NAME: string;
 		COLOR: string;
@@ -184,12 +212,24 @@ declare module '$env/dynamic/private' {
 		COMPUTERNAME: string;
 		ComSpec: string;
 		DriverData: string;
+<<<<<<< HEAD
 		EDITOR: string;
 		EFC_6816: string;
 		FPS_BROWSER_APP_PROFILE_STRING: string;
 		FPS_BROWSER_USER_PROFILE_STRING: string;
 		GIT_ASKPASS: string;
 		HOME: string;
+=======
+		EFC_17360_1262719628: string;
+		EFC_17360_1592913036: string;
+		EFC_17360_2283032206: string;
+		EFC_17360_3789132940: string;
+		EFC_17360_4126798990: string;
+		ELECTRON_NO_ASAR: string;
+		ELECTRON_RUN_AS_NODE: string;
+		FPS_BROWSER_APP_PROFILE_STRING: string;
+		FPS_BROWSER_USER_PROFILE_STRING: string;
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 		HOMEDRIVE: string;
 		HOMEPATH: string;
 		INIT_CWD: string;
@@ -235,15 +275,21 @@ declare module '$env/dynamic/private' {
 		ProgramData: string;
 		ProgramFiles: string;
 		ProgramW6432: string;
+<<<<<<< HEAD
 		PROMPT: string;
+=======
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 		PSModulePath: string;
 		PUBLIC: string;
 		SESSIONNAME: string;
 		SystemDrive: string;
 		SystemRoot: string;
 		TEMP: string;
+<<<<<<< HEAD
 		TERM_PROGRAM: string;
 		TERM_PROGRAM_VERSION: string;
+=======
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 		TMP: string;
 		USERDOMAIN: string;
 		USERDOMAIN_ROAMINGPROFILE: string;
@@ -257,6 +303,10 @@ declare module '$env/dynamic/private' {
 		VSCODE_INJECTION: string;
 		VSCODE_PYTHON_AUTOACTIVATE_GUARD: string;
 		windir: string;
+<<<<<<< HEAD
+=======
+		ZES_ENABLE_SYSMAN: string;
+>>>>>>> a993ea6 (Finish SATUSEHAT Integration)
 		[key: `PUBLIC_${string}`]: undefined;
 		[key: `${string}`]: string | undefined;
 	}

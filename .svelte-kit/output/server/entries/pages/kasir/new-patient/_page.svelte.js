@@ -1,7 +1,7 @@
 import { c as create_ssr_component, a as subscribe, e as escape, f as add_attribute, v as validate_component, g as each } from "../../../../chunks/ssr.js";
 import { S as SearchableSelect } from "../../../../chunks/SearchableSelect.js";
 import { R as RichSelect } from "../../../../chunks/RichSelect.js";
-import { C as COUNTRY_CALLING_CODES, b as ALLERGY_REACTIONS, c as BLOOD_TYPES } from "../../../../chunks/constants.js";
+import { C as COUNTRY_CALLING_CODES, a as ALLERGY_REACTIONS, b as ALLERGY_CATEGORIES, d as BLOOD_TYPES } from "../../../../chunks/constants.js";
 import { v as villages, d as districts, r as regencies, p as provinces, l as loadingProvince, a as loadingRegency, b as loadingDistrict, c as loadingVillage } from "../../../../chunks/wilayah.js";
 const _page_svelte_svelte_type_style_lang = "";
 const css = {
@@ -46,6 +46,7 @@ async function searchAllergy(term) {
 }
 const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let activeDoctorsCount;
+  let hasNik;
   let selectedCountryIsoCode;
   let bloodTypeOptions;
   let provinceOptions;
@@ -53,6 +54,7 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let districtOptions;
   let villageOptions;
   let reactionOptions;
+  let allergyCategoryOptions;
   let $villages, $$unsubscribe_villages;
   let $districts, $$unsubscribe_districts;
   let $regencies, $$unsubscribe_regencies;
@@ -100,6 +102,7 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     chief_complaint_code: "",
     chief_complaint_display: ""
   };
+  let sendToSatusehat = false;
   let diseaseHistory = [];
   let allergies = [];
   let medications = [];
@@ -162,6 +165,12 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     $$result.head = previous_head;
     activeDoctorsCount = doctors.filter((d) => d.has_active_shift).length;
     form.handphone = "";
+    hasNik = Boolean(form.nik);
+    {
+      if (!hasNik && sendToSatusehat) {
+        sendToSatusehat = false;
+      }
+    }
     selectedCountryIsoCode = (() => {
       const c = COUNTRY_CALLING_CODES.find((x) => x.dial_code === selectedCountryCode);
       return c?.code?.toLowerCase() || "id";
@@ -172,7 +181,12 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     districtOptions = $districts.map((d) => ({ value: d.code, label: d.name }));
     villageOptions = $villages.map((v) => ({ value: v.code, label: v.name }));
     reactionOptions = ALLERGY_REACTIONS.map((r) => ({ value: r.code, label: r.display }));
-    $$rendered = `${$$result.head += `<!-- HEAD_svelte-xlx2ml_START -->${$$result.title = `<title>Pasien Baru — Oratio Clinic</title>`, ""}<!-- HEAD_svelte-xlx2ml_END -->`, ""} <div class="p-8 max-w-5xl mx-auto"><div class="mb-8" data-svelte-h="svelte-jdvws"><h2 class="text-3xl font-black text-slate-900 tracking-tight">Registrasi Pasien Baru</h2> <p class="text-slate-500 mt-1">Lengkapi formulir pendaftaran pasien untuk memulai sesi konsultasi.</p></div> <form class="flex flex-col gap-8 pb-20"> <section class="bg-white rounded-xl p-6 shadow-sm border border-slate-200"><div class="flex items-center gap-2 mb-6 text-primary" data-svelte-h="svelte-1modypf"><span class="material-symbols-outlined">badge</span> <h3 class="font-bold text-lg text-slate-800">Identitas Pasien</h3></div> <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"><div class="col-span-full md:col-span-1"><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-2avrn2">Patient ID (National ID) <span class="text-xs text-slate-400 font-normal">(Opsional)</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(errors.nik ? "border-red-500 ring-1 ring-red-500" : "", true)}" placeholder="16-digit nomor induk" type="text" maxlength="16"${add_attribute("value", form.nik, 0)}> ${errors.nik ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.nik)}</span>` : ``}</div> <div class="col-span-full md:col-span-2"><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-jz6fbc">Nama Lengkap <span class="text-red-500">*</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(
+    allergyCategoryOptions = ALLERGY_CATEGORIES.map((c) => ({
+      value: c.code,
+      label: c.display,
+      sublabel: c.definition
+    }));
+    $$rendered = `${$$result.head += `<!-- HEAD_svelte-xlx2ml_START -->${$$result.title = `<title>Pasien Baru — Oratio Clinic</title>`, ""}<!-- HEAD_svelte-xlx2ml_END -->`, ""} <div class="p-8 max-w-5xl mx-auto"><div class="mb-8" data-svelte-h="svelte-jdvws"><h2 class="text-3xl font-black text-slate-900 tracking-tight">Registrasi Pasien Baru</h2> <p class="text-slate-500 mt-1">Lengkapi formulir pendaftaran pasien untuk memulai sesi konsultasi.</p></div> <form class="flex flex-col gap-8 pb-20"> <section class="bg-white rounded-xl p-6 shadow-sm border border-slate-200"><div class="flex items-center gap-2 mb-6 text-primary" data-svelte-h="svelte-1modypf"><span class="material-symbols-outlined">badge</span> <h3 class="font-bold text-lg text-slate-800">Identitas Pasien</h3></div> <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"><div class="col-span-full md:col-span-1"><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-hm80nh">NIK <span class="text-xs text-slate-400 font-normal">(Opsional, 16 digit jika diisi)</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(errors.nik ? "border-red-500 ring-1 ring-red-500" : "", true)}" placeholder="16-digit nomor induk" type="password" inputmode="numeric" autocomplete="off" maxlength="16"${add_attribute("value", form.nik, 0)}> ${errors.nik ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.nik)}</span>` : ``}</div> <div class="col-span-full md:col-span-2"><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-jz6fbc">Nama Lengkap <span class="text-red-500">*</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(
       errors.nama_lengkap ? "border-red-500 ring-1 ring-red-500" : "",
       true
     )}" placeholder="Nama sesuai KTP" type="text"${add_attribute("value", form.nama_lengkap, 0)}> ${errors.nama_lengkap ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.nama_lengkap)}</span>` : ``}</div> <div><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-13xwy3l">Tanggal Lahir <span class="text-red-500">*</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(
@@ -365,7 +379,10 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
         }
       },
       {}
-    )}</div></div></div></div></section>  <section class="bg-white rounded-xl p-6 shadow-sm border border-slate-200"><div class="flex items-center justify-between mb-6 border-b border-slate-100 pb-4"><div class="flex items-center gap-2 text-primary" data-svelte-h="svelte-15jl8lb"><span class="material-symbols-outlined">history</span> <h3 class="font-bold text-lg text-slate-800">Riwayat Penyakit</h3></div> <button type="button" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors flex items-center gap-1" data-svelte-h="svelte-ey76f1"><span class="material-symbols-outlined text-sm">add</span> Tambah</button></div> <div class="space-y-4">${each(diseaseHistory, (item, i) => {
+    )}</div></div></div></div> <div class="mt-6 pt-5 border-t border-slate-100"><label class="${"flex items-start gap-3 p-3.5 rounded-xl border transition-colors w-full md:w-max " + escape(
+      hasNik ? "cursor-pointer border-slate-200 bg-slate-50/70 hover:border-primary/40 hover:bg-primary/5" : "cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-60",
+      true
+    )}"><input type="checkbox" ${!hasNik ? "disabled" : ""} class="${"mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/30 " + escape(hasNik ? "cursor-pointer" : "cursor-not-allowed", true)}"${add_attribute("checked", sendToSatusehat, 1)}> <div class="text-sm"><span class="font-semibold text-slate-800 block" data-svelte-h="svelte-jefabm">Kirim ke SATUSEHAT Kemenkes</span> <span class="text-xs text-slate-500">${escape(hasNik ? "Tandai kunjungan (encounter) ini untuk dikirimkan ke SATUSEHAT Kemenkes" : "Pasien harus memiliki NIK untuk dikirimkan ke SATUSEHAT Kemenkes")}</span></div></label></div></section>  <section class="bg-white rounded-xl p-6 shadow-sm border border-slate-200"><div class="flex items-center justify-between mb-6 border-b border-slate-100 pb-4"><div class="flex items-center gap-2 text-primary" data-svelte-h="svelte-15jl8lb"><span class="material-symbols-outlined">history</span> <h3 class="font-bold text-lg text-slate-800">Riwayat Penyakit</h3></div> <button type="button" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors flex items-center gap-1" data-svelte-h="svelte-ey76f1"><span class="material-symbols-outlined text-sm">add</span> Tambah</button></div> <div class="space-y-4">${each(diseaseHistory, (item, i) => {
       return `<div class="flex flex-col gap-3 bg-slate-50 p-4 rounded-lg border border-slate-100">${item.code ? `<div class="flex items-center gap-2 text-sm"><span class="material-symbols-outlined text-primary text-[16px]" data-svelte-h="svelte-h4pe0j">check_circle</span> <span class="font-medium text-slate-800">${escape(item.display)}</span> ${item.type ? `<span class="text-xs text-slate-400 ml-auto px-2 py-1 bg-slate-200 rounded">${escape(item.type === "family" ? "Keluarga" : "Pribadi")} </span>` : ``} <button type="button" class="text-red-500 hover:text-red-700" data-svelte-h="svelte-lzcqap">✕</button> </div>` : `<div class="flex flex-col md:flex-row gap-4 items-center"><div class="flex-1 w-full min-w-0 [&amp;>div.form-group]:mb-0 [&amp;_input]:w-full [&amp;_input]:h-11 [&amp;_input]:rounded-lg [&amp;_input]:border-slate-200 [&amp;_input]:bg-white [&amp;_input]:focus:ring-primary [&amp;_input]:focus:border-primary [&amp;_input]:text-sm">${validate_component(SearchableSelect, "SearchableSelect").$$render(
         $$result,
         {
@@ -396,7 +413,7 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
         {}
       )}</div> <button type="button" class="w-full md:w-auto h-11 px-4 bg-white border border-red-200 text-red-500 hover:bg-red-50 hover:border-red-300 rounded-lg transition-colors shrink-0 flex items-center justify-center gap-2" data-svelte-h="svelte-o8nke9"><span class="material-symbols-outlined text-[18px]">delete</span> <span class="md:hidden text-sm font-semibold">Hapus</span></button> </div>`} </div>`;
     })} ${diseaseHistory.length === 0 ? `<p class="text-sm text-slate-400 text-center py-4 border-2 border-dashed border-slate-100 rounded-lg bg-slate-50/50" data-svelte-h="svelte-1jhdrsu">Belum ada riwayat penyakit</p>` : ``}</div></section>  <section class="bg-white rounded-xl p-6 shadow-sm border border-slate-200"><div class="flex items-center justify-between mb-6 border-b border-slate-100 pb-4"><div class="flex items-center gap-2 text-primary" data-svelte-h="svelte-126u1vt"><span class="material-symbols-outlined">warning</span> <h3 class="font-bold text-lg text-slate-800">Alergi</h3></div> <button type="button" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors flex items-center gap-1" data-svelte-h="svelte-11m8pn5"><span class="material-symbols-outlined text-sm">add</span> Tambah</button></div> <div class="space-y-4">${each(allergies, (item, i) => {
-      return `<div class="flex flex-col gap-3 bg-slate-50 p-4 rounded-lg border border-slate-100">${item.substance_code && item.reaction_code ? `<div class="flex items-center gap-2 text-sm"><span class="material-symbols-outlined text-primary text-[16px]" data-svelte-h="svelte-h4pe0j">check_circle</span> <span class="font-medium text-slate-800">${escape(item.substance_display)}</span> ${item.reaction_display ? `<span class="text-xs text-slate-400 ml-auto px-2 py-1 bg-slate-200 rounded">${escape(item.reaction_display)} </span>` : ``} <button type="button" class="text-red-500 hover:text-red-700" data-svelte-h="svelte-7s1fnr">✕</button> </div>` : `<div class="flex flex-col md:flex-row gap-4 items-center"><div class="flex-1 w-full min-w-0 [&amp;>div.form-group]:mb-0 [&amp;_input]:w-full [&amp;_input]:h-11 [&amp;_input]:rounded-lg [&amp;_input]:border-slate-200 [&amp;_input]:bg-white [&amp;_input]:focus:ring-primary [&amp;_input]:focus:border-primary [&amp;_input]:text-sm">${validate_component(SearchableSelect, "SearchableSelect").$$render(
+      return `<div class="flex flex-col gap-3 bg-slate-50 p-4 rounded-lg border border-slate-100">${item.substance_code && item.category && item.reaction_code ? `<div class="flex items-center gap-2 text-sm flex-wrap"><span class="material-symbols-outlined text-primary text-[16px]" data-svelte-h="svelte-h4pe0j">check_circle</span> <span class="font-medium text-slate-800">${escape(item.substance_display)}</span> <span class="text-xs font-semibold text-primary px-2 py-0.5 bg-primary/10 rounded">${escape(ALLERGY_CATEGORIES.find((c) => c.code === item.category)?.display || item.category)}</span> ${item.reaction_display ? `<span class="text-xs text-slate-400 ml-auto px-2 py-1 bg-slate-200 rounded">${escape(item.reaction_display)} </span>` : ``} <button type="button" class="text-red-500 hover:text-red-700" data-svelte-h="svelte-7s1fnr">✕</button> </div>` : `<div class="flex flex-col md:flex-row gap-4 items-center"><div class="flex-1 w-full min-w-0 [&amp;>div.form-group]:mb-0 [&amp;_input]:w-full [&amp;_input]:h-11 [&amp;_input]:rounded-lg [&amp;_input]:border-slate-200 [&amp;_input]:bg-white [&amp;_input]:focus:ring-primary [&amp;_input]:focus:border-primary [&amp;_input]:text-sm">${validate_component(SearchableSelect, "SearchableSelect").$$render(
         $$result,
         {
           placeholder: "Cari alergen/substansi...",
@@ -406,6 +423,21 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
         {
           value: ($$value) => {
             item.substance_code = $$value;
+            $$settled = false;
+          }
+        },
+        {}
+      )}</div> <div class="w-full md:w-52 shrink-0">${validate_component(RichSelect, "RichSelect").$$render(
+        $$result,
+        {
+          placeholder: "Kategori *",
+          options: allergyCategoryOptions,
+          required: true,
+          value: item.category
+        },
+        {
+          value: ($$value) => {
+            item.category = $$value;
             $$settled = false;
           }
         },

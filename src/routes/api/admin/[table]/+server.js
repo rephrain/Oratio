@@ -2,8 +2,9 @@ import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db/index.js';
 import * as schema from '$lib/server/db/schema.js';
 import { eq, desc, sql, and, inArray, or } from 'drizzle-orm';
-import { ADMIN_TABLES } from '$lib/utils/constants.js';
+import { ADMIN_TABLES, ALLERGY_REACTIONS } from '$lib/utils/constants.js';
 import { generatePatientId } from '$lib/utils/formatters.js';
+import { syncPatientAllergiesToSatusehat } from '$lib/server/satusehat.js';
 
 const schemaMap = {
 	users: schema.users,
@@ -29,7 +30,8 @@ const schemaMap = {
 	doctorItems: schema.doctorItems,
 	encounterItems: schema.encounterItems,
 	payments: schema.payments,
-	doctorSuster: schema.doctorSuster
+	doctorSuster: schema.doctorSuster,
+	locations: schema.locations
 };
 
 // Fields that should never be sent to the DB from client
@@ -103,6 +105,13 @@ function cleanBody(body, tableConfig) {
 		}
 
 		cleaned[key] = value;
+	}
+
+	if (tableConfig.schema === 'patientAllergy' && cleaned.reaction && !cleaned.reaction_display) {
+		const matchedReaction = ALLERGY_REACTIONS.find((r) => r.code === String(cleaned.reaction));
+		if (matchedReaction) {
+			cleaned.reaction_display = matchedReaction.display;
+		}
 	}
 
 	return cleaned;
@@ -297,6 +306,9 @@ export async function POST({ params, request }) {
 				const lastId = lastPatient.length > 0 ? lastPatient[0].id : null;
 				mainBody.id = generatePatientId(lastId);
 			}
+			if (params.table === 'locations' && !mainBody.id) {
+				delete mainBody.id;
+			}
 
 			const [record] = await tx.insert(table).values(mainBody).returning();
 			if (tableConfig.compositePK && record) {
@@ -321,6 +333,12 @@ export async function POST({ params, request }) {
 			}
 			return record;
 		});
+		if (params.table === 'patient-allergy' && m2mResults?.id && m2mResults?.patient_id) {
+			await syncPatientAllergiesToSatusehat({
+				patientId: m2mResults.patient_id,
+				allergyIds: [m2mResults.id]
+			});
+		}
 		return json({ record: m2mResults }, { status: 201 });
 	} catch (error) {
 		console.error(`Admin POST error for ${params.table}:`, error);
@@ -397,6 +415,12 @@ export async function PUT({ params, request }) {
 			}
 			return record;
 		});
+		if (params.table === 'patient-allergy' && result?.id && result?.patient_id) {
+			await syncPatientAllergiesToSatusehat({
+				patientId: result.patient_id,
+				allergyIds: [result.id]
+			});
+		}
 		return json({ record: result });
 	} catch (error) {
 		console.error(`Admin PUT error for ${params.table}:`, error);

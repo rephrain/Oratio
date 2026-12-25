@@ -4,6 +4,7 @@ import { sql, eq, inArray, and, desc } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { g as getOrCreateTerminology } from "../../../../chunks/terminology.js";
 import { a as emitPatientEvent, b as emitQueueEvent, c as emitDashboardEvent } from "../../../../chunks/realtimeService.js";
+import { a as searchPatientIhsNumber, b as syncEncounterToSatusehat, s as syncPatientAllergiesToSatusehat, c as syncEncounterChiefComplaintCondition, d as syncPatientDiseaseHistoryConditions, e as syncPatientMedicationsToSatusehat, f as syncEncounterAnamnesisObservations } from "../../../../chunks/satusehat.js";
 async function GET({ url, locals }) {
   const date = url.searchParams.get("date");
   const dateFrom = url.searchParams.get("date_from");
@@ -111,6 +112,47 @@ async function POST({ request, locals }) {
     if (complaintCode && complaintDisplay) {
       encounterReasonId = await getOrCreateTerminology(complaintCode, complaintDisplay, "SNOMED");
     }
+    let sendToSatusehat = false;
+    let resolvedIhsNumber = null;
+    let patientLookupStatus = null;
+    if (body.send_to_satusehat && body.patient_id) {
+      const [patient] = await db.select({
+        id: patients.id,
+        nik: patients.nik,
+        ihs_number: patients.ihs_number,
+        ihs_lookup_status: patients.ihs_lookup_status,
+        nama_lengkap: patients.nama_lengkap,
+        birth_date: patients.birth_date,
+        gender: patients.gender
+      }).from(patients).where(eq(patients.id, body.patient_id)).limit(1);
+      sendToSatusehat = Boolean(patient && /^\d{16}$/.test(String(patient.nik || "").trim()));
+      resolvedIhsNumber = patient?.ihs_number || null;
+      patientLookupStatus = patient?.ihs_lookup_status || null;
+      if (sendToSatusehat && !resolvedIhsNumber && !patientLookupStatus) {
+        try {
+          const lookup = await searchPatientIhsNumber(patient);
+          resolvedIhsNumber = lookup.ihsNumber;
+          patientLookupStatus = lookup.status;
+          const identityMismatch = lookup.status === "found" && (lookup.match.name && lookup.match.name.trim().toLocaleLowerCase() !== String(patient.nama_lengkap || "").trim().toLocaleLowerCase() || lookup.match.birthDate && lookup.match.birthDate.slice(0, 10) !== String(patient.birth_date || "").slice(0, 10) || lookup.match.gender && lookup.match.gender !== patient.gender);
+          await db.update(patients).set({
+            ihs_number: lookup.ihsNumber,
+            ihs_lookup_status: lookup.status,
+            ihs_checked_at: /* @__PURE__ */ new Date(),
+            updated_at: /* @__PURE__ */ new Date()
+          }).where(eq(patients.id, body.patient_id));
+          if (lookup.ihsNumber)
+            emitPatientEvent("patient_updated", body.patient_id, { ihs_number: lookup.ihsNumber, ihs_lookup_status: lookup.status }, locals?.user?.id);
+          if (identityMismatch && !body.confirm_satusehat_identity_mismatch) {
+            return json({ error: "Data pasien SATUSEHAT berbeda. Periksa nama, tanggal lahir, dan jenis kelamin sebelum melanjutkan.", identity_mismatch: true }, { status: 409 });
+          }
+        } catch (satusehatErr) {
+          console.error("SATUSEHAT IHS lookup failed");
+          patientLookupStatus = "error";
+          await db.update(patients).set({ ihs_lookup_status: "error", ihs_checked_at: /* @__PURE__ */ new Date(), updated_at: /* @__PURE__ */ new Date() }).where(eq(patients.id, body.patient_id));
+        }
+      }
+      sendToSatusehat = Boolean(sendToSatusehat && resolvedIhsNumber);
+    }
     const [encounter] = await db.insert(encounters).values({
       id: encId,
       patient_id: body.patient_id,
@@ -120,7 +162,9 @@ async function POST({ request, locals }) {
       form_mode: body.form_mode || "SOAP",
       status: "Planned",
       encounter_reason_id: encounterReasonId,
-      reason_type: body.reason_type || null
+      reason_type: body.reason_type || null,
+      location_id: body.location_id || null,
+      send_to_satusehat: sendToSatusehat
     }).returning();
     if (body.tekanan_darah) {
       await db.update(patients).set({ tekanan_darah: body.tekanan_darah }).where(eq(patients.id, body.patient_id));
@@ -131,6 +175,37 @@ async function POST({ request, locals }) {
       status: "Arrived",
       start_at: /* @__PURE__ */ new Date()
     });
+    if (sendToSatusehat && resolvedIhsNumber) {
+      try {
+        const ssEncounter = await syncEncounterToSatusehat(encId);
+        const satusehatEncounterId = ssEncounter?.id || null;
+        if (satusehatEncounterId) {
+          await syncPatientAllergiesToSatusehat({
+            patientId: body.patient_id,
+            onlyUnsent: true,
+            lookupIhsIfMissing: false,
+            satusehatEncounterId,
+            fallbackDoctor: doctor
+          });
+          await syncEncounterChiefComplaintCondition(encId);
+          await syncPatientDiseaseHistoryConditions({
+            patientId: body.patient_id,
+            satusehatEncounterId,
+            encounterId: encId,
+            fallbackDoctor: doctor
+          });
+          await syncPatientMedicationsToSatusehat({
+            patientId: body.patient_id,
+            satusehatEncounterId,
+            encounterId: encId,
+            onlyUnsent: true
+          });
+          await syncEncounterAnamnesisObservations(encId);
+        }
+      } catch (satusehatErr) {
+        console.error("SATUSEHAT Encounter/Allergy/Condition sync error:", satusehatErr);
+      }
+    }
     const eventPayload = {
       encounter,
       patient_name: body.patient_name || "Patient",
@@ -139,7 +214,7 @@ async function POST({ request, locals }) {
     };
     emitQueueEvent("queue_created", eventPayload, locals?.user?.id);
     emitDashboardEvent("encounter_created", eventPayload, locals?.user?.id);
-    return json({ encounter, queue_number: queueNumber }, { status: 201 });
+    return json({ encounter, queue_number: queueNumber, patient_lookup_status: patientLookupStatus }, { status: 201 });
   } catch (err) {
     console.error("POST /api/encounters error:", err);
     return json({ error: "Internal Error", message: String(err?.message || err) }, { status: 500 });

@@ -1,8 +1,9 @@
 import { j as json } from "../../../../../chunks/index.js";
-import { d as db, b as doctorItems, u as users, s as shifts, p as patients, c as patientDiseaseHistory, f as patientAllergy, g as patientMedication, t as terminologyMaster, h as documents, e as encounters, i as statusHistory, j as encounterOdontograms, o as odontogramTeeth, k as odontogramSurfaces, l as odontogramRestorations, m as odontogramRestorationSurfaces, q as odontogramDiagnoses, r as odontogramProcedures, v as encounterPrescriptions, w as encounterReferrals, x as items, y as encounterItems, z as payments, A as doctorSuster } from "../../../../../chunks/index3.js";
+import { d as db, b as doctorItems, u as users, s as shifts, p as patients, c as patientDiseaseHistory, f as patientAllergy, g as patientMedication, t as terminologyMaster, h as documents, e as encounters, i as statusHistory, j as encounterOdontograms, o as odontogramTeeth, k as odontogramSurfaces, l as odontogramRestorations, m as odontogramRestorationSurfaces, q as odontogramDiagnoses, r as odontogramProcedures, v as encounterPrescriptions, w as encounterReferrals, x as items, y as encounterItems, z as payments, A as doctorSuster, B as locations } from "../../../../../chunks/index3.js";
 import { eq, inArray, sql, or, and, desc } from "drizzle-orm";
-import { A as ADMIN_TABLES } from "../../../../../chunks/constants.js";
+import { A as ADMIN_TABLES, a as ALLERGY_REACTIONS } from "../../../../../chunks/constants.js";
 import { g as generatePatientId } from "../../../../../chunks/formatters.js";
+import { s as syncPatientAllergiesToSatusehat } from "../../../../../chunks/satusehat.js";
 const schemaMap = {
   users,
   shifts,
@@ -27,7 +28,8 @@ const schemaMap = {
   doctorItems,
   encounterItems,
   payments,
-  doctorSuster
+  doctorSuster,
+  locations
 };
 const AUTO_MANAGED_FIELDS = ["created_at", "updated_at"];
 function cleanBody(body, tableConfig) {
@@ -78,6 +80,12 @@ function cleanBody(body, tableConfig) {
       }
     }
     cleaned[key] = value;
+  }
+  if (tableConfig.schema === "patientAllergy" && cleaned.reaction && !cleaned.reaction_display) {
+    const matchedReaction = ALLERGY_REACTIONS.find((r) => r.code === String(cleaned.reaction));
+    if (matchedReaction) {
+      cleaned.reaction_display = matchedReaction.display;
+    }
   }
   return cleaned;
 }
@@ -224,6 +232,9 @@ async function POST({ params, request }) {
         const lastId = lastPatient.length > 0 ? lastPatient[0].id : null;
         mainBody.id = generatePatientId(lastId);
       }
+      if (params.table === "locations" && !mainBody.id) {
+        delete mainBody.id;
+      }
       const [record] = await tx.insert(table).values(mainBody).returning();
       if (tableConfig.compositePK && record) {
         const pkKeys = tableConfig.pkKeys || ["dokter_id", "suster_id"];
@@ -245,6 +256,12 @@ async function POST({ params, request }) {
       }
       return record;
     });
+    if (params.table === "patient-allergy" && m2mResults?.id && m2mResults?.patient_id) {
+      await syncPatientAllergiesToSatusehat({
+        patientId: m2mResults.patient_id,
+        allergyIds: [m2mResults.id]
+      });
+    }
     return json({ record: m2mResults }, { status: 201 });
   } catch (error) {
     console.error(`Admin POST error for ${params.table}:`, error);
@@ -308,6 +325,12 @@ async function PUT({ params, request }) {
       }
       return record;
     });
+    if (params.table === "patient-allergy" && result?.id && result?.patient_id) {
+      await syncPatientAllergiesToSatusehat({
+        patientId: result.patient_id,
+        allergyIds: [result.id]
+      });
+    }
     return json({ record: result });
   } catch (error) {
     console.error(`Admin PUT error for ${params.table}:`, error);

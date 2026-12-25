@@ -9,6 +9,15 @@ import { alias } from 'drizzle-orm/pg-core';
 import { generateEncounterId } from '$lib/utils/formatters.js';
 import { getOrCreateTerminology } from '$lib/server/db/terminology.js';
 import { emitQueueEvent, emitDashboardEvent, emitPatientEvent } from '$lib/server/realtime/realtimeService.js';
+import {
+	searchPatientIhsNumber,
+	syncEncounterToSatusehat,
+	syncPatientAllergiesToSatusehat,
+	syncEncounterChiefComplaintCondition,
+	syncPatientDiseaseHistoryConditions,
+	syncPatientMedicationsToSatusehat,
+	syncEncounterAnamnesisObservations
+} from '$lib/server/satusehat.js';
 
 // GET /api/encounters
 export async function GET({ url, locals }) {
@@ -81,7 +90,7 @@ export async function GET({ url, locals }) {
 		.offset(offset);
 
 	const selectedEncounterIds = data.map(d => d.encounter.id);
-	
+
 	let allClinicalPhotos = [];
 	if (selectedEncounterIds.length > 0) {
 		allClinicalPhotos = await db.select({
@@ -90,21 +99,21 @@ export async function GET({ url, locals }) {
 			file_name: documents.file_name,
 			mime_type: documents.mime_type
 		})
-		.from(documents)
-		.where(
-			and(
-				inArray(documents.encounter_id, selectedEncounterIds),
-				eq(documents.document_type, 'clinical_photo')
-			)
-		);
+			.from(documents)
+			.where(
+				and(
+					inArray(documents.encounter_id, selectedEncounterIds),
+					eq(documents.document_type, 'clinical_photo')
+				)
+			);
 	}
-	
+
 	const photoMap = {};
 	for (const photo of allClinicalPhotos) {
 		if (!photoMap[photo.encounter_id]) photoMap[photo.encounter_id] = [];
 		photoMap[photo.encounter_id].push(photo);
 	}
-	
+
 	const mergedData = data.map(d => ({
 		...d,
 		clinical_photos: photoMap[d.encounter.id] || []
@@ -162,6 +171,57 @@ export async function POST({ request, locals }) {
 			encounterReasonId = await getOrCreateTerminology(complaintCode, complaintDisplay, 'SNOMED');
 		}
 
+		// SATUSEHAT requires a valid NIK and a resolved IHS number.
+		let sendToSatusehat = false;
+		let resolvedIhsNumber = null;
+		let patientLookupStatus = null;
+		if (body.send_to_satusehat && body.patient_id) {
+			const [patient] = await db.select({
+				id: patients.id,
+				nik: patients.nik,
+				ihs_number: patients.ihs_number,
+				ihs_lookup_status: patients.ihs_lookup_status,
+				nama_lengkap: patients.nama_lengkap,
+				birth_date: patients.birth_date,
+				gender: patients.gender
+			})
+				.from(patients)
+				.where(eq(patients.id, body.patient_id))
+				.limit(1);
+
+			sendToSatusehat = Boolean(patient && /^\d{16}$/.test(String(patient.nik || '').trim()));
+			resolvedIhsNumber = patient?.ihs_number || null;
+			patientLookupStatus = patient?.ihs_lookup_status || null;
+
+			if (sendToSatusehat && !resolvedIhsNumber && !patientLookupStatus) {
+				try {
+					const lookup = await searchPatientIhsNumber(patient);
+					resolvedIhsNumber = lookup.ihsNumber;
+					patientLookupStatus = lookup.status;
+					const identityMismatch = lookup.status === 'found' && (
+						(lookup.match.name && lookup.match.name.trim().toLocaleLowerCase() !== String(patient.nama_lengkap || '').trim().toLocaleLowerCase()) ||
+						(lookup.match.birthDate && lookup.match.birthDate.slice(0, 10) !== String(patient.birth_date || '').slice(0, 10)) ||
+						(lookup.match.gender && lookup.match.gender !== patient.gender)
+					);
+					await db.update(patients).set({
+						ihs_number: lookup.ihsNumber,
+						ihs_lookup_status: lookup.status,
+						ihs_checked_at: new Date(),
+						updated_at: new Date()
+					}).where(eq(patients.id, body.patient_id));
+					if (lookup.ihsNumber) emitPatientEvent('patient_updated', body.patient_id, { ihs_number: lookup.ihsNumber, ihs_lookup_status: lookup.status }, locals?.user?.id);
+					if (identityMismatch && !body.confirm_satusehat_identity_mismatch) {
+						return json({ error: 'Data pasien SATUSEHAT berbeda. Periksa nama, tanggal lahir, dan jenis kelamin sebelum melanjutkan.', identity_mismatch: true }, { status: 409 });
+					}
+				} catch (satusehatErr) {
+					console.error('SATUSEHAT IHS lookup failed');
+					patientLookupStatus = 'error';
+					await db.update(patients).set({ ihs_lookup_status: 'error', ihs_checked_at: new Date(), updated_at: new Date() }).where(eq(patients.id, body.patient_id));
+				}
+			}
+			sendToSatusehat = Boolean(sendToSatusehat && resolvedIhsNumber);
+		}
+
 		const [encounter] = await db.insert(encounters).values({
 			id: encId,
 			patient_id: body.patient_id,
@@ -171,7 +231,9 @@ export async function POST({ request, locals }) {
 			form_mode: body.form_mode || 'SOAP',
 			status: 'Planned',
 			encounter_reason_id: encounterReasonId,
-			reason_type: body.reason_type || null
+			reason_type: body.reason_type || null,
+			location_id: body.location_id || null,
+			send_to_satusehat: sendToSatusehat
 		}).returning();
 
 		// Update patient BP if provided
@@ -179,7 +241,7 @@ export async function POST({ request, locals }) {
 			await db.update(patients)
 				.set({ tekanan_darah: body.tekanan_darah })
 				.where(eq(patients.id, body.patient_id));
-			
+
 			// Emit patient update event
 			emitPatientEvent('patient_updated', body.patient_id, { tekanan_darah: body.tekanan_darah }, locals?.user?.id);
 		}
@@ -191,6 +253,39 @@ export async function POST({ request, locals }) {
 			start_at: new Date()
 		});
 
+		// Sync Encounter first (to get satusehat_encounter_id), then sync AllergyIntolerance & Condition rows
+		if (sendToSatusehat && resolvedIhsNumber) {
+			try {
+				const ssEncounter = await syncEncounterToSatusehat(encId);
+				const satusehatEncounterId = ssEncounter?.id || null;
+				if (satusehatEncounterId) {
+					await syncPatientAllergiesToSatusehat({
+						patientId: body.patient_id,
+						onlyUnsent: true,
+						lookupIhsIfMissing: false,
+						satusehatEncounterId,
+						fallbackDoctor: doctor
+					});
+					await syncEncounterChiefComplaintCondition(encId);
+					await syncPatientDiseaseHistoryConditions({
+						patientId: body.patient_id,
+						satusehatEncounterId,
+						encounterId: encId,
+						fallbackDoctor: doctor
+					});
+					await syncPatientMedicationsToSatusehat({
+						patientId: body.patient_id,
+						satusehatEncounterId,
+						encounterId: encId,
+						onlyUnsent: true
+					});
+					await syncEncounterAnamnesisObservations(encId);
+				}
+			} catch (satusehatErr) {
+				console.error('SATUSEHAT Encounter/Allergy/Condition sync error:', satusehatErr);
+			}
+		}
+
 		// Emit real-time events
 		const eventPayload = {
 			encounter,
@@ -201,7 +296,7 @@ export async function POST({ request, locals }) {
 		emitQueueEvent('queue_created', eventPayload, locals?.user?.id);
 		emitDashboardEvent('encounter_created', eventPayload, locals?.user?.id);
 
-		return json({ encounter, queue_number: queueNumber }, { status: 201 });
+		return json({ encounter, queue_number: queueNumber, patient_lookup_status: patientLookupStatus }, { status: 201 });
 	} catch (err) {
 		console.error("POST /api/encounters error:", err);
 		return json({ error: 'Internal Error', message: String(err?.message || err) }, { status: 500 });

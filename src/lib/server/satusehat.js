@@ -1,8 +1,22 @@
 import { env } from '$env/dynamic/private';
+import { db } from '$lib/server/db/index.js';
+import {
+	patients, patientAllergy, patientDiseaseHistory, patientMedication, encounters, statusHistory, locations,
+	encounterOdontograms, odontogramTeeth, odontogramSurfaces, odontogramRestorations, odontogramRestorationSurfaces,
+	odontogramDiagnoses, odontogramProcedures,
+	encounterDiagnoses, encounterProcedures,
+	encounterPrescriptions, encounterReferrals, encounterEducation, terminologyMaster, users,
+	satusehatObservations
+} from '$lib/server/db/schema.js';
+import { eq, and, isNull, isNotNull, inArray, desc, asc } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { DIAGNOSIS_ROLES, EDUCATION_CODES, FOLLOW_UP_CODES, ORDERABLE_DRUG_FORM_SYSTEM, ORDERABLE_DRUG_FORM_MAP, mapUomToOrderableDrugForm } from '$lib/utils/constants.js';
+import { lookupDentalCode } from '$lib/server/satusehatDentalCodes.js';
 
 const SATUSEHAT_CLIENT_ID = env.SATUSEHAT_CLIENT_ID;
 const SATUSEHAT_CLIENT_SECRET = env.SATUSEHAT_CLIENT_SECRET;
 const SATUSEHAT_ENV = env.SATUSEHAT_ENV;
+const SATUSEHAT_ORG_ID = env.SATUSEHAT_ORG_ID;
 
 // SatuSehat API configuration
 const SATUSEHAT_CONFIG = {
@@ -37,9 +51,9 @@ function validateEnv() {
 	}
 }
 
-export async function getToken() {
-	// Use cache if valid
-	if (cachedToken && Date.now() < tokenExpiry) {
+export async function getToken(forceRefresh = false) {
+	// Use cache if valid and not forcing refresh
+	if (!forceRefresh && cachedToken && Date.now() < tokenExpiry) {
 		return cachedToken;
 	}
 
@@ -66,13 +80,24 @@ export async function getToken() {
 		const data = await res.json();
 
 		cachedToken = data.access_token;
-		tokenExpiry = Date.now() + (data.expires_in - 60) * 1000; // buffer
+		const expiresInSec = Number(data.expires_in) || 3600;
+		tokenExpiry = Date.now() + Math.max(expiresInSec - 60, 60) * 1000;
 
 		return cachedToken;
 	} catch (error) {
 		console.error('SatuSehat token error:', error);
 		throw error;
 	}
+}
+
+/**
+ * Proactively refresh the SATUSEHAT OAuth2 access token if credentials are configured.
+ */
+export async function refreshSatusehatToken() {
+	if (!SATUSEHAT_CLIENT_ID || !SATUSEHAT_CLIENT_SECRET) {
+		return null;
+	}
+	return getToken(true);
 }
 
 /**
@@ -114,6 +139,7 @@ export async function searchKFA(keyword, page = 1, size = 10, merkType = null) {
 				display: template.name,
 				product_name: template.name,
 				dosage_form: item.dosage_form?.name || '',
+				uom: item.uom?.name || '',
 				kfa_code: template.kfa_code
 			};
 		}).filter(t => t && String(t.kfa_code).startsWith('92'));
@@ -132,6 +158,7 @@ export async function searchKFA(keyword, page = 1, size = 10, merkType = null) {
 			display: item.name,
 			product_name: item.name,
 			dosage_form: item.dosage_form?.name || '',
+			uom: item.uom?.name || '',
 			kfa_code: item.kfa_code
 		})).filter(item => String(item.kfa_code).startsWith('93'));
 	}
@@ -140,7 +167,7 @@ export async function searchKFA(keyword, page = 1, size = 10, merkType = null) {
 	return items.map(item => {
 		const isUnknown = String(item.kfa_code).startsWith('92');
 		const template = item.prodct_template || item.product_template;
-		
+
 		const name = isUnknown && template ? template.name : item.name;
 		const code = isUnknown && template ? template.kfa_code : item.kfa_code;
 
@@ -149,6 +176,7 @@ export async function searchKFA(keyword, page = 1, size = 10, merkType = null) {
 			display: name,
 			product_name: name,
 			dosage_form: item.dosage_form?.name || '',
+			uom: item.uom?.name || '',
 			kfa_code: item.kfa_code
 		};
 	});
@@ -157,4 +185,2871 @@ export async function searchKFA(keyword, page = 1, size = 10, merkType = null) {
 // Base URL helper
 export function getBaseUrl() {
 	return getConfig().base_url;
+}
+
+function extractIhsNumber(bundle) {
+	const resource = bundle?.entry?.[0]?.resource;
+	if (!resource) return null;
+	if (resource.id) return String(resource.id);
+	const ihsIdentifier = resource.identifier?.find((id) =>
+		id?.system?.includes('ihs-number')
+	);
+	return ihsIdentifier?.value ? String(ihsIdentifier.value) : null;
+}
+
+async function fetchPatientBundle(baseUrl, token, params) {
+	const res = await fetch(`${baseUrl}/Patient?${params.toString()}`, {
+		method: 'GET',
+		headers: {
+			Authorization: `Bearer ${token}`,
+			Accept: 'application/json'
+		}
+	});
+
+	if (!res.ok) {
+		throw new Error(`SatuSehat Patient search failed: ${res.status}`);
+	}
+
+	return res.json();
+}
+
+/**
+ * Search Patient in SATUSEHAT FHIR R4 to retrieve ihs_number.
+ * Tries NIK identifier first, then (name + birthdate + nik), then (name + birthdate + gender).
+ */
+export async function searchPatientIhsNumber(patient) {
+	if (!patient) return { status: 'error', ihsNumber: null, match: null };
+
+	const nik = patient.nik ? String(patient.nik).trim() : '';
+	if (!/^\d{16}$/.test(nik)) return { status: 'error', ihsNumber: null, match: null };
+
+	const token = await getToken();
+	const baseUrl = getBaseUrl();
+	const params = new URLSearchParams({ identifier: `https://fhir.kemkes.go.id/id/nik|${nik}` });
+	const bundle = await fetchPatientBundle(baseUrl, token, params);
+	const entries = Array.isArray(bundle?.entry) ? bundle.entry : [];
+	const matchCount = Number.isFinite(Number(bundle?.total)) ? Number(bundle.total) : entries.length;
+	if (matchCount === 0) return { status: 'not_found', ihsNumber: null, match: null };
+	if (matchCount !== 1 || entries.length !== 1) return { status: 'ambiguous', ihsNumber: null, match: null };
+	const resource = entries[0]?.resource;
+	const ihsNumber = resource?.id ? String(resource.id) : extractIhsNumber(bundle);
+	if (!ihsNumber) return { status: 'error', ihsNumber: null, match: null };
+	return {
+		status: 'found',
+		ihsNumber,
+		match: {
+			name: resource?.name?.[0]?.text || resource?.name?.[0]?.given?.join(' ') || '',
+			birthDate: resource?.birthDate || null,
+			gender: resource?.gender || null
+		}
+	};
+}
+
+const TERMINOLOGY_SYSTEM_URIS = {
+	SNOMED: 'http://snomed.info/sct',
+	KFA: 'http://sys-ids.kemkes.go.id/kfa',
+	'ICD-10': 'http://hl7.org/fhir/sid/icd-10',
+	'ICD-9-CM': 'http://hl7.org/fhir/sid/icd-9-cm',
+	'CLINICAL-TERM': 'http://terminology.kemkes.go.id/CodeSystem/clinical-term',
+	LOINC: 'http://loinc.org'
+};
+
+const MIN_RECORDED_DATE_MS = Date.UTC(2014, 5, 3, 0, 0, 0); // 2014-06-03T00:00:00Z
+
+export function mapTerminologySystemUri(system) {
+	if (!system) return TERMINOLOGY_SYSTEM_URIS.SNOMED;
+	return TERMINOLOGY_SYSTEM_URIS[system] || system;
+}
+
+export function formatSatusehatUtcTimestamp(dateInput) {
+	const raw = dateInput ? new Date(dateInput) : new Date();
+	const ms = Number.isNaN(raw.getTime()) ? Date.now() : raw.getTime();
+	const clamped = new Date(Math.max(ms, MIN_RECORDED_DATE_MS));
+	return clamped.toISOString().replace(/\.\d{3}Z$/, '+00:00');
+}
+
+/**
+ * Build a FHIR R4 AllergyIntolerance resource payload for SATUSEHAT Kemenkes.
+ */
+export function buildAllergyIntolerancePayload({
+	allergy,
+	patient,
+	recorder = null,
+	satusehatEncounterId = null,
+	orgId = SATUSEHAT_ORG_ID
+}) {
+	if (!orgId) {
+		throw new Error('SATUSEHAT_ORG_ID env variable is missing');
+	}
+	if (!patient?.ihs_number) {
+		throw new Error('Patient ihs_number is required for AllergyIntolerance');
+	}
+	if (!satusehatEncounterId) {
+		throw new Error('SATUSEHAT Encounter ID is required for AllergyIntolerance');
+	}
+	if (!recorder?.ihs_practitioner_id) {
+		throw new Error('Recorder ihs_practitioner_id is required for AllergyIntolerance');
+	}
+	if (!allergy?.category || !allergy?.substance_code || !allergy?.substance_display) {
+		throw new Error('Allergy category, substance_code, and substance_display are required');
+	}
+
+	const payload = {
+		resourceType: 'AllergyIntolerance',
+		identifier: [
+			{
+				system: `http://sys-ids.kemkes.go.id/allergy/${orgId}`,
+				use: 'official',
+				value: String(allergy.id)
+			}
+		],
+		clinicalStatus: {
+			coding: [
+				{
+					system: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical',
+					code: 'active',
+					display: 'Active'
+				}
+			]
+		},
+		verificationStatus: {
+			coding: [
+				{
+					system: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-verification',
+					code: 'confirmed',
+					display: 'Confirmed'
+				}
+			]
+		},
+		type: 'allergy',
+		category: [allergy.category],
+		code: {
+			coding: [
+				{
+					system: mapTerminologySystemUri(allergy.substance_system),
+					code: String(allergy.substance_code),
+					display: allergy.substance_display
+				}
+			]
+		},
+		patient: {
+			reference: `Patient/${patient.ihs_number}`,
+			display: patient.nama_lengkap
+		},
+		encounter: {
+			reference: `Encounter/${satusehatEncounterId}`
+		},
+		recordedDate: formatSatusehatUtcTimestamp(allergy.created_at),
+		recorder: {
+			reference: `Practitioner/${recorder.ihs_practitioner_id}`,
+			display: recorder.name
+		}
+	};
+
+	if (allergy.reaction) {
+		payload.reaction = [
+			{
+				manifestation: [
+					{
+						coding: [
+							{
+								system: 'http://snomed.info/sct',
+								code: String(allergy.reaction),
+								display: allergy.reaction_display || String(allergy.reaction)
+							}
+						]
+					}
+				]
+			}
+		];
+	}
+
+	if (allergy.satusehat_id) {
+		payload.id = String(allergy.satusehat_id);
+	}
+
+	return payload;
+}
+
+/**
+ * Send (POST or PUT) an AllergyIntolerance resource to SATUSEHAT Kemenkes.
+ */
+export async function sendAllergyIntolerance({ allergy, patient, recorder = null, satusehatEncounterId = null }) {
+	const token = await getToken();
+	const baseUrl = getBaseUrl();
+	const payload = buildAllergyIntolerancePayload({ allergy, patient, recorder, satusehatEncounterId });
+
+	const isUpdate = Boolean(allergy.satusehat_id);
+	const url = isUpdate
+		? `${baseUrl}/AllergyIntolerance/${allergy.satusehat_id}`
+		: `${baseUrl}/AllergyIntolerance`;
+
+	const res = await fetch(url, {
+		method: isUpdate ? 'PUT' : 'POST',
+		headers: {
+			Authorization: `Bearer ${token}`,
+			'Content-Type': 'application/json',
+			Accept: 'application/json'
+		},
+		body: JSON.stringify(payload)
+	});
+
+	if (!res.ok) {
+		const text = await res.text();
+		// If SATUSEHAT rejects reaction.manifestation coding system (RuleNumber 11149), retry without reaction
+		if (res.status === 400 && payload.reaction && (text.includes('11149') || text.includes('manifestation'))) {
+			const { reaction: _omitted, ...payloadWithoutReaction } = payload;
+			const retryRes = await fetch(url, {
+				method: isUpdate ? 'PUT' : 'POST',
+				headers: {
+					Authorization: `Bearer ${token}`,
+					'Content-Type': 'application/json',
+					Accept: 'application/json'
+				},
+				body: JSON.stringify(payloadWithoutReaction)
+			});
+			if (retryRes.ok) {
+				return retryRes.json();
+			}
+			const retryText = await retryRes.text();
+			throw new Error(`SatuSehat AllergyIntolerance failed: ${retryRes.status} - ${retryText}`);
+		}
+		throw new Error(`SatuSehat AllergyIntolerance failed: ${res.status} - ${text}`);
+	}
+
+	return res.json();
+}
+
+/**
+ * Sync patient_allergy rows to SATUSEHAT (POST new, PUT existing).
+ * Looks up patient.ihs_number if missing and patient has NIK (when lookupIhsIfMissing is true).
+ */
+export async function syncPatientAllergiesToSatusehat({
+	patientId,
+	onlyUnsent = false,
+	allergyIds = null,
+	lookupIhsIfMissing = true,
+	satusehatEncounterId = null,
+	fallbackDoctor = null
+}) {
+	if (!patientId) return [];
+
+	const [patient] = await db.select({
+		id: patients.id,
+		nik: patients.nik,
+		ihs_number: patients.ihs_number,
+		ihs_lookup_status: patients.ihs_lookup_status,
+		nama_lengkap: patients.nama_lengkap,
+		birth_date: patients.birth_date,
+		gender: patients.gender
+	})
+		.from(patients)
+		.where(eq(patients.id, patientId))
+		.limit(1);
+
+	if (!patient) return [];
+
+	let resolvedIhsNumber = patient.ihs_number || null;
+	if (!resolvedIhsNumber && !patient.ihs_lookup_status && lookupIhsIfMissing && /^\d{16}$/.test(String(patient.nik || '').trim())) {
+		try {
+			const lookup = await searchPatientIhsNumber(patient);
+			resolvedIhsNumber = lookup.ihsNumber;
+			await db.update(patients)
+				.set({ ihs_number: lookup.ihsNumber, ihs_lookup_status: lookup.status, ihs_checked_at: new Date(), updated_at: new Date() })
+				.where(eq(patients.id, patientId));
+		} catch (err) {
+			console.error('SATUSEHAT IHS lookup failed');
+			await db.update(patients).set({ ihs_lookup_status: 'error', ihs_checked_at: new Date(), updated_at: new Date() }).where(eq(patients.id, patientId));
+		}
+	}
+
+	if (!resolvedIhsNumber) return [];
+
+	let resolvedEncounterId = satusehatEncounterId || null;
+	if (!resolvedEncounterId) {
+		const [latestSyncedEncounter] = await db.select({
+			satusehat_encounter_id: encounters.satusehat_encounter_id
+		})
+			.from(encounters)
+			.where(and(
+				eq(encounters.patient_id, patientId),
+				isNotNull(encounters.satusehat_encounter_id)
+			))
+			.orderBy(desc(encounters.created_at))
+			.limit(1);
+		resolvedEncounterId = latestSyncedEncounter?.satusehat_encounter_id || null;
+	}
+
+	if (!resolvedEncounterId) {
+		console.info(`Skipping SATUSEHAT AllergyIntolerance sync for patient ${patientId}: no satusehat_encounter_id available yet`);
+		return [];
+	}
+
+	const conditions = [eq(patientAllergy.patient_id, patientId)];
+	if (onlyUnsent) {
+		conditions.push(isNull(patientAllergy.satusehat_id));
+	}
+	if (Array.isArray(allergyIds) && allergyIds.length > 0) {
+		conditions.push(inArray(patientAllergy.id, allergyIds));
+	}
+
+	const recorderUsers = alias(users, 'recorder_users');
+	const rows = await db.select({
+		id: patientAllergy.id,
+		satusehat_id: patientAllergy.satusehat_id,
+		category: patientAllergy.category,
+		reaction: patientAllergy.reaction,
+		reaction_display: patientAllergy.reaction_display,
+		created_at: patientAllergy.created_at,
+		substance_system: terminologyMaster.system,
+		substance_code: terminologyMaster.code,
+		substance_display: terminologyMaster.display,
+		recorder_ihs_id: recorderUsers.ihs_practitioner_id,
+		recorder_name: recorderUsers.name
+	})
+		.from(patientAllergy)
+		.leftJoin(terminologyMaster, eq(patientAllergy.substance_id, terminologyMaster.id))
+		.leftJoin(recorderUsers, eq(patientAllergy.recorded_by, recorderUsers.id))
+		.where(and(...conditions));
+
+	const patientPayload = {
+		ihs_number: resolvedIhsNumber,
+		nama_lengkap: patient.nama_lengkap
+	};
+
+	const results = [];
+	for (const allergyRow of rows) {
+		if (!allergyRow.category || !allergyRow.substance_code || !allergyRow.substance_display) {
+			continue;
+		}
+		const recorder = allergyRow.recorder_ihs_id
+			? { ihs_practitioner_id: allergyRow.recorder_ihs_id, name: allergyRow.recorder_name }
+			: fallbackDoctor?.ihs_practitioner_id
+				? { ihs_practitioner_id: fallbackDoctor.ihs_practitioner_id, name: fallbackDoctor.name }
+				: null;
+
+		if (!recorder?.ihs_practitioner_id) {
+			console.warn(`Skipping SATUSEHAT AllergyIntolerance sync (${allergyRow.id}): recorder has no ihs_practitioner_id`);
+			continue;
+		}
+
+		try {
+			const synced = await sendAllergyIntolerance({
+				allergy: allergyRow,
+				patient: patientPayload,
+				recorder,
+				satusehatEncounterId: resolvedEncounterId
+			});
+			if (synced?.id) {
+				await db.update(patientAllergy)
+					.set({
+						satusehat_id: synced.id,
+						satusehat_sent_at: new Date()
+					})
+					.where(eq(patientAllergy.id, allergyRow.id));
+				results.push({ id: allergyRow.id, satusehat_id: synced.id });
+			}
+		} catch (err) {
+			console.error(`SATUSEHAT AllergyIntolerance sync error (${allergyRow.id}):`, err);
+		}
+	}
+
+	return results;
+}
+
+const ENCOUNTER_STATUS_MAP = {
+	'Planned': 'planned',
+	'In Progress': 'in-progress',
+	'On Hold': 'on-hold',
+	'Discharged': 'finished',
+	'Completed': 'finished',
+	'Cancelled': 'cancelled',
+	'Discontinued': 'cancelled'
+};
+
+const STATUS_HISTORY_MAP = {
+	'Arrived': 'arrived',
+	'In Progress': 'in-progress',
+	'Finished': 'finished'
+};
+
+export function mapEncounterStatusToFhir(encounterStatus, statusHistoryRows = []) {
+	if (encounterStatus === 'Planned') {
+		const hasArrived = statusHistoryRows.some((r) => r.status === 'Arrived');
+		return hasArrived ? 'arrived' : 'planned';
+	}
+	return ENCOUNTER_STATUS_MAP[encounterStatus] || 'arrived';
+}
+
+const DIAGNOSIS_ROLE_MAP = new Map(DIAGNOSIS_ROLES.map((r) => [r.code, r]));
+
+/**
+ * Centralized, context-aware selector for HL7 FHIR R4 diagnosis.use.
+ * Explicit user selection (`diagnosis_role`) takes precedence; otherwise derives
+ * from clinical context without blindly assigning DD to outpatient visits.
+ */
+export function resolveDiagnosisUse({ diagnosisRow, encounter, proceduresCount = 0, hasToothProcedure = false }) {
+	let roleCode = diagnosisRow?.diagnosis_role;
+	if (!roleCode || !DIAGNOSIS_ROLE_MAP.has(roleCode)) {
+		const isSurgicalContext = encounter?.reason_type === 'procedure' || proceduresCount > 0 || hasToothProcedure;
+		if (diagnosisRow?.is_primary) {
+			roleCode = isSurgicalContext ? (hasToothProcedure ? 'post-op' : 'pre-op') : 'AD';
+		} else {
+			roleCode = 'CM';
+		}
+	}
+
+	const role = DIAGNOSIS_ROLE_MAP.get(roleCode) || DIAGNOSIS_ROLE_MAP.get('AD');
+	return {
+		coding: [
+			{
+				system: role.system,
+				code: role.code,
+				display: role.display
+			}
+		]
+	};
+}
+
+/**
+ * Group tooth-level odontogram diagnoses by (encounter_id, icd10_id),
+ * enforce at most one rank-1 primary diagnosis, and build FHIR diagnosis[] entries.
+ */
+export function buildEncounterDiagnosisList({ diagnosisRows = [], encounter, proceduresCount = 0, toothIdsWithProcedures = new Set() }) {
+	const groups = new Map();
+	for (const row of diagnosisRows) {
+		if (!row.satusehat_id || !row.icd10_id) continue;
+		const existing = groups.get(row.icd10_id);
+		const rowHasProc = toothIdsWithProcedures.has(row.tooth_id);
+		if (!existing) {
+			groups.set(row.icd10_id, {
+				...row,
+				hasToothProcedure: rowHasProc
+			});
+		} else {
+			if (row.is_primary) existing.is_primary = true;
+			if (!existing.diagnosis_role && row.diagnosis_role) existing.diagnosis_role = row.diagnosis_role;
+			if (rowHasProc) existing.hasToothProcedure = true;
+			if (new Date(row.created_at) < new Date(existing.created_at)) {
+				existing.created_at = row.created_at;
+			}
+		}
+	}
+
+	const grouped = Array.from(groups.values()).sort(
+		(a, b) => new Date(a.created_at) - new Date(b.created_at)
+	);
+	if (grouped.length === 0) return [];
+
+	const primaryIdx = grouped.findIndex((g) => g.is_primary);
+	if (primaryIdx === -1) {
+		console.warn(`Encounter ${encounter?.id}: no primary diagnosis marked; using earliest diagnosis as rank 1`);
+	}
+	const rankOneIdx = primaryIdx === -1 ? 0 : primaryIdx;
+
+	const ordered = [
+		grouped[rankOneIdx],
+		...grouped.filter((_, idx) => idx !== rankOneIdx)
+	];
+
+	return ordered.map((group, idx) => ({
+		condition: {
+			reference: `Condition/${group.satusehat_id}`,
+			display: group.icd10_display
+		},
+		use: resolveDiagnosisUse({
+			diagnosisRow: group,
+			encounter,
+			proceduresCount,
+			hasToothProcedure: group.hasToothProcedure
+		}),
+		rank: idx + 1
+	}));
+}
+
+/**
+ * Build a FHIR R4 Encounter resource payload for SATUSEHAT Kemenkes (POST or PUT).
+ */
+export function buildEncounterPayload({
+	encounter,
+	patient,
+	doctor = null,
+	location,
+	statusHistoryRows = [],
+	reasonTerm = null,
+	diagnosisEntries = [],
+	referralRows = [],
+	orgId = SATUSEHAT_ORG_ID
+}) {
+	if (!orgId) {
+		throw new Error('SATUSEHAT_ORG_ID env variable is missing');
+	}
+	if (!patient?.ihs_number) {
+		throw new Error('Patient ihs_number is required for Encounter');
+	}
+	if (!location?.id) {
+		throw new Error('Location ID is required for Encounter');
+	}
+
+	const sortedHistory = [...statusHistoryRows].sort(
+		(a, b) => new Date(a.start_at) - new Date(b.start_at)
+	);
+	const arrivedRow = sortedHistory.find((r) => r.status === 'Arrived') || sortedHistory[0];
+	const finishedRow = sortedHistory.find((r) => r.status === 'Finished');
+	const periodStart = formatSatusehatUtcTimestamp(arrivedRow?.start_at || encounter.created_at);
+	const isPut = Boolean(encounter.satusehat_encounter_id);
+	const fhirStatus = mapEncounterStatusToFhir(encounter.status, sortedHistory);
+
+	const fhirStatusHistory = sortedHistory.map((row) => {
+		const mappedStatus = STATUS_HISTORY_MAP[row.status] || 'arrived';
+		const period = {
+			start: formatSatusehatUtcTimestamp(row.start_at)
+		};
+		if (row.end_at) {
+			period.end = formatSatusehatUtcTimestamp(row.end_at);
+		} else if (mappedStatus === 'finished') {
+			period.end = formatSatusehatUtcTimestamp(row.start_at);
+		}
+		return { status: mappedStatus, period };
+	});
+
+	if (fhirStatusHistory.length === 0) {
+		fhirStatusHistory.push({
+			status: fhirStatus === 'planned' ? 'arrived' : fhirStatus,
+			period: { start: periodStart }
+		});
+	}
+
+	const actClass = {
+		system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode',
+		code: 'AMB',
+		display: 'ambulatory'
+	};
+
+	const payload = {
+		resourceType: 'Encounter',
+		...(isPut ? { id: String(encounter.satusehat_encounter_id) } : {}),
+		identifier: [
+			{
+				system: `http://sys-ids.kemkes.go.id/encounter/${orgId}`,
+				use: 'official',
+				value: String(encounter.id)
+			}
+		],
+		status: fhirStatus,
+		statusHistory: fhirStatusHistory,
+		class: actClass,
+		classHistory: [
+			{
+				class: actClass,
+				period: { start: periodStart }
+			}
+		],
+		subject: {
+			reference: `Patient/${patient.ihs_number}`,
+			display: patient.nama_lengkap
+		},
+		period: {
+			start: periodStart,
+			...(isPut && finishedRow ? { end: formatSatusehatUtcTimestamp(finishedRow.end_at || finishedRow.start_at) } : {})
+		},
+		location: [
+			{
+				location: {
+					reference: `Location/${location.id}`,
+					display: location.name || 'Poli Gigi'
+				}
+			}
+		],
+		serviceProvider: {
+			reference: `Organization/${orgId}`
+		}
+	};
+
+	if (doctor?.ihs_practitioner_id) {
+		payload.participant = [
+			{
+				type: [
+					{
+						coding: [
+							{
+								system: 'http://terminology.hl7.org/CodeSystem/v3-ParticipationType',
+								code: 'ATND',
+								display: 'attender'
+							}
+						]
+					}
+				],
+				individual: {
+					reference: `Practitioner/${doctor.ihs_practitioner_id}`,
+					display: doctor.name
+				}
+			}
+		];
+	}
+
+	if (reasonTerm?.code && reasonTerm?.display) {
+		payload.reasonCode = [
+			{
+				coding: [
+					{
+						system: mapTerminologySystemUri(reasonTerm.system),
+						code: String(reasonTerm.code),
+						display: reasonTerm.display
+					}
+				]
+			}
+		];
+	}
+
+	if (isPut && diagnosisEntries.length > 0) {
+		payload.diagnosis = diagnosisEntries;
+	}
+
+	const satusehatReferrals = referralRows.filter((r) => r.satusehat_id);
+	if (satusehatReferrals.length > 0) {
+		payload.basedOn = satusehatReferrals.map((r) => ({
+			reference: `ServiceRequest/${r.satusehat_id}`
+		}));
+	}
+
+	return payload;
+}
+
+/**
+ * Sync an Encounter (POST on first send, PUT on updates) to SATUSEHAT Kemenkes.
+ * Stores satusehat_encounter_id, satusehat_status, and satusehat_sent_at on encounters.
+ */
+export async function syncEncounterToSatusehat(encounterId) {
+	if (!encounterId) return null;
+
+	const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+	if (!encounter || !encounter.send_to_satusehat) return null;
+
+	// Never send cancelled encounters that were never registered in SATUSEHAT
+	if ((encounter.status === 'Cancelled' || encounter.status === 'Discontinued') && !encounter.satusehat_encounter_id) {
+		return null;
+	}
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+	if (!patient) return null;
+
+	let resolvedIhsNumber = patient.ihs_number || null;
+	if (!resolvedIhsNumber && !patient.ihs_lookup_status && /^\d{16}$/.test(String(patient.nik || '').trim())) {
+		const lookup = await searchPatientIhsNumber(patient);
+		resolvedIhsNumber = lookup.ihsNumber;
+		await db.update(patients)
+			.set({ ihs_number: lookup.ihsNumber, ihs_lookup_status: lookup.status, ihs_checked_at: new Date(), updated_at: new Date() })
+			.where(eq(patients.id, patient.id));
+	}
+	if (!resolvedIhsNumber) {
+		console.warn(`Skipping SATUSEHAT Encounter sync (${encounterId}): patient has no ihs_number`);
+		return null;
+	}
+
+	let location = null;
+	if (encounter.location_id) {
+		const [loc] = await db.select().from(locations).where(eq(locations.id, encounter.location_id)).limit(1);
+		location = loc || null;
+	}
+	if (!location) {
+		const [firstLoc] = await db.select().from(locations).orderBy(asc(locations.created_at)).limit(1);
+		location = firstLoc || (env.SATUSEHAT_LOCATION_ID
+			? { id: env.SATUSEHAT_LOCATION_ID, name: env.SATUSEHAT_LOCATION_NAME || 'Poli Gigi' }
+			: null);
+	}
+	if (!location?.id) {
+		console.warn(`Skipping SATUSEHAT Encounter sync (${encounterId}): no Location configured`);
+		return null;
+	}
+
+	const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+	const statusHistoryRows = await db.select()
+		.from(statusHistory)
+		.where(eq(statusHistory.encounter_id, encounterId))
+		.orderBy(asc(statusHistory.start_at));
+
+	let reasonTerm = null;
+	if (encounter.encounter_reason_id) {
+		const [term] = await db.select().from(terminologyMaster).where(eq(terminologyMaster.id, encounter.encounter_reason_id)).limit(1);
+		reasonTerm = term || null;
+	}
+
+	// Gather diagnoses & procedures for PUT Encounter (both odontogram & SOAP-mode)
+	let diagnosisEntries = [];
+	if (encounter.satusehat_encounter_id) {
+		const allDiagRows = [];
+		let totalProceduresCount = 0;
+		const toothIdsWithProcedures = new Set();
+
+		const odontoList = await db.select({ id: encounterOdontograms.id })
+			.from(encounterOdontograms)
+			.where(eq(encounterOdontograms.encounter_id, encounterId))
+			.limit(1);
+
+		if (odontoList.length > 0) {
+			const teeth = await db.select({ id: odontogramTeeth.id })
+				.from(odontogramTeeth)
+				.where(eq(odontogramTeeth.odontogram_id, odontoList[0].id));
+			const toothIds = teeth.map((t) => t.id);
+
+			if (toothIds.length > 0) {
+				const odoDiagRows = await db.select({
+					id: odontogramDiagnoses.id,
+					satusehat_id: odontogramDiagnoses.satusehat_id,
+					tooth_id: odontogramDiagnoses.tooth_id,
+					icd10_id: odontogramDiagnoses.icd10_id,
+					is_primary: odontogramDiagnoses.is_primary,
+					diagnosis_role: odontogramDiagnoses.diagnosis_role,
+					created_at: odontogramDiagnoses.created_at,
+					icd10_display: terminologyMaster.display
+				})
+					.from(odontogramDiagnoses)
+					.leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id))
+					.where(inArray(odontogramDiagnoses.tooth_id, toothIds));
+
+				const odoProcRows = await db.select({ tooth_id: odontogramProcedures.tooth_id })
+					.from(odontogramProcedures)
+					.where(inArray(odontogramProcedures.tooth_id, toothIds));
+
+				allDiagRows.push(...odoDiagRows);
+				totalProceduresCount += odoProcRows.length;
+				for (const p of odoProcRows) toothIdsWithProcedures.add(p.tooth_id);
+			}
+		}
+
+		const soapDiagRows = await db.select({
+			id: encounterDiagnoses.id,
+			satusehat_id: encounterDiagnoses.satusehat_id,
+			icd10_id: encounterDiagnoses.icd10_id,
+			is_primary: encounterDiagnoses.is_primary,
+			diagnosis_role: encounterDiagnoses.diagnosis_role,
+			created_at: encounterDiagnoses.created_at,
+			icd10_display: terminologyMaster.display
+		})
+			.from(encounterDiagnoses)
+			.leftJoin(terminologyMaster, eq(encounterDiagnoses.icd10_id, terminologyMaster.id))
+			.where(eq(encounterDiagnoses.encounter_id, encounterId));
+		for (const sd of soapDiagRows) {
+			allDiagRows.push({ ...sd, tooth_id: null });
+		}
+
+		const soapProcRows = await db.select({ id: encounterProcedures.id })
+			.from(encounterProcedures)
+			.where(eq(encounterProcedures.encounter_id, encounterId));
+		totalProceduresCount += soapProcRows.length;
+
+		if (allDiagRows.length > 0) {
+			diagnosisEntries = buildEncounterDiagnosisList({
+				diagnosisRows: allDiagRows,
+				encounter,
+				proceduresCount: totalProceduresCount,
+				toothIdsWithProcedures
+			});
+		}
+	}
+
+	// Receiving encounter's basedOn references the ServiceRequest that created this encounter
+	let referralRows = [];
+	if (encounter.encounter_referral_id) {
+		referralRows = await db.select()
+			.from(encounterReferrals)
+			.where(eq(encounterReferrals.id, encounter.encounter_referral_id))
+			.limit(1);
+	}
+
+	const payload = buildEncounterPayload({
+		encounter,
+		patient: { ...patient, ihs_number: resolvedIhsNumber },
+		doctor,
+		location,
+		statusHistoryRows,
+		reasonTerm,
+		diagnosisEntries,
+		referralRows
+	});
+
+	const token = await getToken();
+	const baseUrl = getBaseUrl();
+	const isPut = Boolean(encounter.satusehat_encounter_id);
+	const url = isPut
+		? `${baseUrl}/Encounter/${encounter.satusehat_encounter_id}`
+		: `${baseUrl}/Encounter`;
+
+	const res = await fetch(url, {
+		method: isPut ? 'PUT' : 'POST',
+		headers: {
+			Authorization: `Bearer ${token}`,
+			'Content-Type': 'application/json',
+			Accept: 'application/json'
+		},
+		body: JSON.stringify(payload)
+	});
+
+	if (!res.ok) {
+		const text = await res.text();
+		throw new Error(`SatuSehat Encounter ${isPut ? 'PUT' : 'POST'} failed: ${res.status} - ${text}`);
+	}
+
+	const result = await res.json();
+	const satusehatEncounterId = result?.id || encounter.satusehat_encounter_id;
+	if (satusehatEncounterId) {
+		await db.update(encounters)
+			.set({
+				satusehat_encounter_id: satusehatEncounterId,
+				satusehat_status: payload.status,
+				satusehat_sent_at: new Date(),
+				updated_at: new Date()
+			})
+			.where(eq(encounters.id, encounterId));
+	}
+
+	return result;
+}
+
+const CONDITION_CATEGORY_META = {
+	'encounter-diagnosis': 'Encounter Diagnosis',
+	'problem-list-item': 'Problem List Item'
+};
+
+/**
+ * Build a FHIR R4 Condition resource payload for SATUSEHAT Kemenkes.
+ * Supports Diagnosis (encounter-diagnosis), Chief Complaint (problem-list-item),
+ * and Personal Disease History (problem-list-item).
+ */
+export function buildConditionPayload({
+	satusehatId = null,
+	identifierValue,
+	categoryCode = 'encounter-diagnosis',
+	codeSystem,
+	code,
+	display,
+	patient,
+	satusehatEncounterId,
+	recordedDate,
+	recorder = null,
+	noteText = null,
+	orgId = SATUSEHAT_ORG_ID
+}) {
+	if (!orgId) {
+		throw new Error('SATUSEHAT_ORG_ID env variable is missing');
+	}
+	if (!patient?.ihs_number) {
+		throw new Error('Patient ihs_number is required for Condition');
+	}
+	if (!satusehatEncounterId) {
+		throw new Error('SATUSEHAT Encounter ID is required for Condition');
+	}
+	if (!code || !display) {
+		throw new Error('Condition code and display are required');
+	}
+
+	const categoryDisplay = CONDITION_CATEGORY_META[categoryCode] || categoryCode;
+	const payload = {
+		resourceType: 'Condition',
+		...(satusehatId ? { id: String(satusehatId) } : {}),
+		identifier: [
+			{
+				system: `http://sys-ids.kemkes.go.id/condition/${orgId}`,
+				use: 'official',
+				value: String(identifierValue)
+			}
+		],
+		clinicalStatus: {
+			coding: [
+				{
+					system: 'http://terminology.hl7.org/CodeSystem/condition-clinical',
+					code: 'active',
+					display: 'Active'
+				}
+			]
+		},
+		category: [
+			{
+				coding: [
+					{
+						system: 'http://terminology.hl7.org/CodeSystem/condition-category',
+						code: categoryCode,
+						display: categoryDisplay
+					}
+				]
+			}
+		],
+		code: {
+			coding: [
+				{
+					system: mapTerminologySystemUri(codeSystem),
+					code: String(code),
+					display
+				}
+			]
+		},
+		subject: {
+			reference: `Patient/${patient.ihs_number}`,
+			display: patient.nama_lengkap
+		},
+		encounter: {
+			reference: `Encounter/${satusehatEncounterId}`
+		},
+		recordedDate: formatSatusehatUtcTimestamp(recordedDate)
+	};
+
+	if (recorder?.ihs_practitioner_id) {
+		payload.recorder = {
+			reference: `Practitioner/${recorder.ihs_practitioner_id}`,
+			display: recorder.name
+		};
+	}
+
+	if (noteText && String(noteText).trim().length > 0) {
+		payload.note = [{ text: String(noteText).trim() }];
+	}
+
+	return payload;
+}
+
+/**
+ * Send (POST or PUT) a Condition resource to SATUSEHAT Kemenkes.
+ */
+export async function sendConditionResource(payload) {
+	const token = await getToken();
+	const baseUrl = getBaseUrl();
+	const isUpdate = Boolean(payload?.id);
+	const url = isUpdate
+		? `${baseUrl}/Condition/${payload.id}`
+		: `${baseUrl}/Condition`;
+
+	const res = await fetch(url, {
+		method: isUpdate ? 'PUT' : 'POST',
+		headers: {
+			Authorization: `Bearer ${token}`,
+			'Content-Type': 'application/json',
+			Accept: 'application/json'
+		},
+		body: JSON.stringify(payload)
+	});
+
+	if (!res.ok) {
+		const text = await res.text();
+		throw new Error(`SatuSehat Condition ${isUpdate ? 'PUT' : 'POST'} failed: ${res.status} - ${text}`);
+	}
+
+	return res.json();
+}
+
+/**
+ * Sync Chief Complaint (encounters.encounter_reason_id + subjective) as Condition (problem-list-item).
+ */
+export async function syncEncounterChiefComplaintCondition(encounterId) {
+	if (!encounterId) return null;
+
+	const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+	if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id || !encounter.encounter_reason_id) {
+		return null;
+	}
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+	if (!patient?.ihs_number) return null;
+
+	const [reasonTerm] = await db.select().from(terminologyMaster).where(eq(terminologyMaster.id, encounter.encounter_reason_id)).limit(1);
+	if (!reasonTerm?.code || !reasonTerm?.display) return null;
+
+	const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+
+	const payload = buildConditionPayload({
+		satusehatId: encounter.satusehat_chief_complaint_id,
+		identifierValue: `${encounter.id}-CC`,
+		categoryCode: 'problem-list-item',
+		codeSystem: reasonTerm.system,
+		code: reasonTerm.code,
+		display: reasonTerm.display,
+		patient,
+		satusehatEncounterId: encounter.satusehat_encounter_id,
+		recordedDate: encounter.created_at,
+		recorder: doctor,
+		noteText: encounter.subjective
+	});
+
+	const result = await sendConditionResource(payload);
+	if (result?.id && result.id !== encounter.satusehat_chief_complaint_id) {
+		await db.update(encounters)
+			.set({ satusehat_chief_complaint_id: result.id, updated_at: new Date() })
+			.where(eq(encounters.id, encounterId));
+	}
+	return result;
+}
+
+/**
+ * Sync unsent personal patient_disease_history rows as Condition (problem-list-item).
+ * Skips family history rows (ambiguous in Condition without explicit family-member mapping).
+ */
+export async function syncPatientDiseaseHistoryConditions({
+	patientId,
+	satusehatEncounterId,
+	encounterId = null,
+	fallbackDoctor = null
+}) {
+	if (!patientId || !satusehatEncounterId) return [];
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, patientId)).limit(1);
+	if (!patient?.ihs_number) return [];
+
+	const rows = await db.select({
+		id: patientDiseaseHistory.id,
+		satusehat_id: patientDiseaseHistory.satusehat_id,
+		encounter_id: patientDiseaseHistory.encounter_id,
+		type: patientDiseaseHistory.type,
+		description: patientDiseaseHistory.description,
+		created_at: patientDiseaseHistory.created_at,
+		codeSystem: terminologyMaster.system,
+		code: terminologyMaster.code,
+		display: terminologyMaster.display
+	})
+		.from(patientDiseaseHistory)
+		.leftJoin(terminologyMaster, eq(patientDiseaseHistory.terminology_id, terminologyMaster.id))
+		.where(and(
+			eq(patientDiseaseHistory.patient_id, patientId),
+			eq(patientDiseaseHistory.type, 'personal'),
+			isNull(patientDiseaseHistory.satusehat_id)
+		));
+
+	const results = [];
+	for (const row of rows) {
+		if (!row.code || !row.display) continue;
+		try {
+			const payload = buildConditionPayload({
+				identifierValue: row.id,
+				categoryCode: 'problem-list-item',
+				codeSystem: row.codeSystem,
+				code: row.code,
+				display: row.display,
+				patient,
+				satusehatEncounterId,
+				recordedDate: row.created_at,
+				recorder: fallbackDoctor,
+				noteText: row.description
+			});
+			const created = await sendConditionResource(payload);
+			if (created?.id) {
+				await db.update(patientDiseaseHistory)
+					.set({
+						satusehat_id: created.id,
+						satusehat_sent_at: new Date(),
+						...(row.encounter_id ? {} : encounterId ? { encounter_id: encounterId } : {})
+					})
+					.where(eq(patientDiseaseHistory.id, row.id));
+				results.push({ id: row.id, satusehat_id: created.id });
+			}
+		} catch (err) {
+			console.error(`SATUSEHAT Disease History Condition error (${row.id}):`, err);
+		}
+	}
+
+	return results;
+}
+
+/**
+ * Sync odontogram_diagnoses for an encounter, grouped by (encounter_id, icd10_id).
+ * Sends one Condition per unique ICD-10 with tooth numbers in note[],
+ * and writes the returned satusehat_id back to every row in that group.
+ */
+export async function syncEncounterDiagnosisConditions(encounterId) {
+	if (!encounterId) return [];
+
+	const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+	if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id) {
+		return [];
+	}
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+	if (!patient?.ihs_number) return [];
+
+	const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+
+	const results = [];
+	const odontoList = await db.select({ id: encounterOdontograms.id })
+		.from(encounterOdontograms)
+		.where(eq(encounterOdontograms.encounter_id, encounterId))
+		.limit(1);
+
+	if (odontoList.length > 0) {
+		const teeth = await db.select({
+			id: odontogramTeeth.id,
+			tooth_number: odontogramTeeth.tooth_number
+		})
+			.from(odontogramTeeth)
+			.where(eq(odontogramTeeth.odontogram_id, odontoList[0].id));
+
+		if (teeth.length > 0) {
+			const toothIds = teeth.map((t) => t.id);
+			const toothNumberById = new Map(teeth.map((t) => [t.id, t.tooth_number]));
+
+			const diagRows = await db.select({
+				id: odontogramDiagnoses.id,
+				satusehat_id: odontogramDiagnoses.satusehat_id,
+				tooth_id: odontogramDiagnoses.tooth_id,
+				icd10_id: odontogramDiagnoses.icd10_id,
+				created_at: odontogramDiagnoses.created_at,
+				codeSystem: terminologyMaster.system,
+				code: terminologyMaster.code,
+				display: terminologyMaster.display
+			})
+				.from(odontogramDiagnoses)
+				.leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id))
+				.where(inArray(odontogramDiagnoses.tooth_id, toothIds))
+				.orderBy(asc(odontogramDiagnoses.created_at));
+
+			const groups = new Map();
+			for (const row of diagRows) {
+				if (!row.icd10_id || !row.code || !row.display) continue;
+				const toothNum = toothNumberById.get(row.tooth_id);
+				const existing = groups.get(row.icd10_id);
+				if (!existing) {
+					groups.set(row.icd10_id, {
+						icd10_id: row.icd10_id,
+						representativeId: row.id,
+						satusehat_id: row.satusehat_id || null,
+						created_at: row.created_at,
+						codeSystem: row.codeSystem || 'ICD-10',
+						code: row.code,
+						display: row.display,
+						rowIds: [row.id],
+						toothNumbers: toothNum ? [toothNum] : []
+					});
+				} else {
+					existing.rowIds.push(row.id);
+					if (!existing.satusehat_id && row.satusehat_id) existing.satusehat_id = row.satusehat_id;
+					if (toothNum && !existing.toothNumbers.includes(toothNum)) existing.toothNumbers.push(toothNum);
+				}
+			}
+
+			for (const group of groups.values()) {
+				const noteText = group.toothNumbers.length > 0
+					? `${group.toothNumbers.length === 1 ? 'Tooth' : 'Teeth'} ${group.toothNumbers.join(', ')}`
+					: null;
+
+				try {
+					const payload = buildConditionPayload({
+						satusehatId: group.satusehat_id,
+						identifierValue: group.representativeId,
+						categoryCode: 'encounter-diagnosis',
+						codeSystem: group.codeSystem,
+						code: group.code,
+						display: group.display,
+						patient,
+						satusehatEncounterId: encounter.satusehat_encounter_id,
+						recordedDate: group.created_at,
+						recorder: doctor,
+						noteText
+					});
+					const synced = await sendConditionResource(payload);
+					const conditionId = synced?.id || group.satusehat_id;
+					if (conditionId) {
+						await db.update(odontogramDiagnoses)
+							.set({
+								satusehat_id: conditionId,
+								satusehat_sent_at: new Date()
+							})
+							.where(inArray(odontogramDiagnoses.id, group.rowIds));
+						results.push({ icd10_id: group.icd10_id, satusehat_id: conditionId });
+					}
+				} catch (err) {
+					console.error(`SATUSEHAT Diagnosis Condition sync error (${group.code}):`, err);
+				}
+			}
+		}
+	}
+
+	// Sync SOAP-mode diagnoses (encounter_diagnoses)
+	const soapDiagRows = await db.select({
+		id: encounterDiagnoses.id,
+		satusehat_id: encounterDiagnoses.satusehat_id,
+		icd10_id: encounterDiagnoses.icd10_id,
+		created_at: encounterDiagnoses.created_at,
+		codeSystem: terminologyMaster.system,
+		code: terminologyMaster.code,
+		display: terminologyMaster.display
+	})
+		.from(encounterDiagnoses)
+		.leftJoin(terminologyMaster, eq(encounterDiagnoses.icd10_id, terminologyMaster.id))
+		.where(eq(encounterDiagnoses.encounter_id, encounterId))
+		.orderBy(asc(encounterDiagnoses.created_at));
+
+	for (const row of soapDiagRows) {
+		if (!row.icd10_id || !row.code || !row.display) continue;
+		try {
+			const payload = buildConditionPayload({
+				satusehatId: row.satusehat_id,
+				identifierValue: row.id,
+				categoryCode: 'encounter-diagnosis',
+				codeSystem: row.codeSystem || 'ICD-10',
+				code: row.code,
+				display: row.display,
+				patient,
+				satusehatEncounterId: encounter.satusehat_encounter_id,
+				recordedDate: row.created_at,
+				recorder: doctor,
+				noteText: null
+			});
+			const synced = await sendConditionResource(payload);
+			const conditionId = synced?.id || row.satusehat_id;
+			if (conditionId) {
+				await db.update(encounterDiagnoses)
+					.set({
+						satusehat_id: conditionId,
+						satusehat_sent_at: new Date()
+					})
+					.where(eq(encounterDiagnoses.id, row.id));
+				results.push({ icd10_id: row.icd10_id, satusehat_id: conditionId });
+			}
+		} catch (err) {
+			console.error(`SATUSEHAT SOAP Diagnosis Condition sync error (${row.code}):`, err);
+		}
+	}
+
+	return results;
+}
+
+/**
+ * Build a FHIR R4 ServiceRequest payload for SATUSEHAT Kemenkes (Requirements 12 & 13).
+ */
+
+/**
+
+/**
+ * Shared POST/PUT helper for FHIR R4 resources in SATUSEHAT.
+ */
+export async function sendFhirResource(resourceType, payload) {
+	const token = await getToken();
+	const baseUrl = getBaseUrl();
+	const isUpdate = Boolean(payload?.id);
+	const url = isUpdate
+		? `${baseUrl}/${resourceType}/${payload.id}`
+		: `${baseUrl}/${resourceType}`;
+
+	const res = await fetch(url, {
+		method: isUpdate ? 'PUT' : 'POST',
+		headers: {
+			Authorization: `Bearer ${token}`,
+			'Content-Type': 'application/json',
+			Accept: 'application/json'
+		},
+		body: JSON.stringify(payload)
+	});
+
+	if (!res.ok) {
+		const text = await res.text();
+		throw new Error(`SatuSehat ${resourceType} ${isUpdate ? 'PUT' : 'POST'} failed: ${res.status} - ${text}`);
+	}
+
+	return res.json();
+}
+
+/**
+ * Build a FHIR R4 Medication resource (Non-compound / NC) from a KFA terminology row.
+ */
+export function buildMedicationPayload({
+	satusehatMedicationId = null,
+	terminologyId,
+	kfaCode,
+	kfaDisplay,
+	orgId = SATUSEHAT_ORG_ID
+}) {
+	if (!orgId) {
+		throw new Error('SATUSEHAT_ORG_ID env variable is missing');
+	}
+	if (!terminologyId || !kfaCode || !kfaDisplay) {
+		throw new Error('KFA terminologyId, code, and display are required for Medication');
+	}
+
+	return {
+		resourceType: 'Medication',
+		...(satusehatMedicationId ? { id: String(satusehatMedicationId) } : {}),
+		identifier: [
+			{
+				system: `http://sys-ids.kemkes.go.id/medication/${orgId}`,
+				use: 'official',
+				value: String(terminologyId)
+			}
+		],
+		code: {
+			coding: [
+				{
+					system: 'http://sys-ids.kemkes.go.id/kfa',
+					code: String(kfaCode),
+					display: kfaDisplay
+				}
+			]
+		},
+		status: 'active',
+		extension: [
+			{
+				url: 'https://fhir.kemkes.go.id/r4/StructureDefinition/MedicationType',
+				valueCodeableConcept: {
+					coding: [
+						{
+							system: 'http://terminology.kemkes.go.id/CodeSystem/medication-type',
+							code: 'NC',
+							display: 'Non-compound'
+						}
+					]
+				}
+			}
+		]
+	};
+}
+
+/**
+ * Build a FHIR R4 MedicationRequest resource from encounter_prescriptions.
+ */
+export function buildMedicationRequestPayload({
+	prescription,
+	encounter,
+	patient,
+	doctor = null,
+	satusehatMedicationId,
+	kfaDisplay,
+	primaryDiagnosis = null,
+	orgId = SATUSEHAT_ORG_ID
+}) {
+	if (!orgId) {
+		throw new Error('SATUSEHAT_ORG_ID env variable is missing');
+	}
+	if (!patient?.ihs_number || !encounter?.satusehat_encounter_id || !satusehatMedicationId) {
+		throw new Error('Patient ihs_number, satusehat_encounter_id, and satusehatMedicationId are required for MedicationRequest');
+	}
+
+	const isFinished = encounter.status === 'Completed' || encounter.status === 'Discharged';
+	const instructionText = prescription.instruction || prescription.dosage || null;
+
+	const payload = {
+		resourceType: 'MedicationRequest',
+		...(prescription.satusehat_id ? { id: String(prescription.satusehat_id) } : {}),
+		identifier: [
+			{
+				system: `http://sys-ids.kemkes.go.id/prescription/${orgId}`,
+				use: 'official',
+				value: String(encounter.id)
+			},
+			{
+				system: `http://sys-ids.kemkes.go.id/prescription-item/${orgId}`,
+				use: 'official',
+				value: String(prescription.id)
+			}
+		],
+		status: isFinished ? 'completed' : 'active',
+		intent: 'order',
+		category: [
+			{
+				coding: [
+					{
+						system: 'http://terminology.hl7.org/CodeSystem/medicationrequest-category',
+						code: 'outpatient',
+						display: 'Outpatient'
+					}
+				]
+			}
+		],
+		priority: 'routine',
+		reportedBoolean: false,
+		medicationReference: {
+			reference: `Medication/${satusehatMedicationId}`,
+			display: kfaDisplay
+		},
+		subject: {
+			reference: `Patient/${patient.ihs_number}`,
+			display: patient.nama_lengkap
+		},
+		encounter: {
+			reference: `Encounter/${encounter.satusehat_encounter_id}`
+		},
+		authoredOn: formatSatusehatUtcTimestamp(prescription.created_at),
+		substitution: {
+			allowedBoolean: false
+		}
+	};
+
+	if (doctor?.ihs_practitioner_id) {
+		payload.requester = {
+			reference: `Practitioner/${doctor.ihs_practitioner_id}`,
+			display: doctor.name
+		};
+	}
+
+	if (primaryDiagnosis?.code && primaryDiagnosis?.display) {
+		payload.reasonCode = [
+			{
+				coding: [
+					{
+						system: 'http://hl7.org/fhir/sid/icd-10',
+						code: String(primaryDiagnosis.code),
+						display: primaryDiagnosis.display
+					}
+				]
+			}
+		];
+	}
+
+	if (instructionText && String(instructionText).trim().length > 0) {
+		payload.dosageInstruction = [
+			{
+				sequence: 1,
+				text: String(instructionText).trim()
+			}
+		];
+	}
+
+	if (prescription.quantity && prescription.quantity_unit) {
+		const unitCode = mapUomToOrderableDrugForm(prescription.quantity_unit, prescription.dosage_form);
+		if (unitCode) {
+			const formMeta = ORDERABLE_DRUG_FORM_MAP[unitCode];
+			payload.dispenseRequest = {
+				quantity: {
+					value: Number(prescription.quantity),
+					unit: formMeta?.display || unitCode,
+					system: ORDERABLE_DRUG_FORM_SYSTEM,
+					code: unitCode
+				}
+			};
+		}
+	}
+
+	return payload;
+}
+
+/**
+ * Build a FHIR R4 MedicationStatement resource from patient_medication.
+ */
+export function buildMedicationStatementPayload({
+	medication,
+	patient,
+	satusehatMedicationId,
+	kfaDisplay,
+	satusehatEncounterId = null,
+	orgId = SATUSEHAT_ORG_ID
+}) {
+	if (!orgId) {
+		throw new Error('SATUSEHAT_ORG_ID env variable is missing');
+	}
+	if (!patient?.ihs_number || !satusehatMedicationId) {
+		throw new Error('Patient ihs_number and satusehatMedicationId are required for MedicationStatement');
+	}
+
+	const payload = {
+		resourceType: 'MedicationStatement',
+		...(medication.satusehat_id ? { id: String(medication.satusehat_id) } : {}),
+		identifier: [
+			{
+				system: `http://sys-ids.kemkes.go.id/medicationstatement/${orgId}`,
+				use: 'official',
+				value: String(medication.id)
+			}
+		],
+		status: medication.clinical_status || 'active',
+		medicationReference: {
+			reference: `Medication/${satusehatMedicationId}`,
+			display: kfaDisplay
+		},
+		subject: {
+			reference: `Patient/${patient.ihs_number}`,
+			display: patient.nama_lengkap
+		},
+		dateAsserted: formatSatusehatUtcTimestamp(medication.created_at)
+	};
+
+	if (satusehatEncounterId) {
+		payload.context = {
+			reference: `Encounter/${satusehatEncounterId}`
+		};
+	}
+
+	if (medication.note && String(medication.note).trim().length > 0) {
+		payload.note = [{ text: String(medication.note).trim() }];
+	}
+
+	if (medication.dosage && String(medication.dosage).trim().length > 0) {
+		payload.dosage = [{ text: String(medication.dosage).trim() }];
+	}
+
+	return payload;
+}
+
+async function getPrimaryDiagnosisForEncounter(encounterId) {
+	const odontoList = await db.select({ id: encounterOdontograms.id })
+		.from(encounterOdontograms)
+		.where(eq(encounterOdontograms.encounter_id, encounterId))
+		.limit(1);
+	if (odontoList.length > 0) {
+		const teeth = await db.select({ id: odontogramTeeth.id })
+			.from(odontogramTeeth)
+			.where(eq(odontogramTeeth.odontogram_id, odontoList[0].id));
+		const toothIds = teeth.map((t) => t.id);
+		if (toothIds.length > 0) {
+			const diagRows = await db.select({
+				is_primary: odontogramDiagnoses.is_primary,
+				created_at: odontogramDiagnoses.created_at,
+				code: terminologyMaster.code,
+				display: terminologyMaster.display
+			})
+				.from(odontogramDiagnoses)
+				.leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id))
+				.where(inArray(odontogramDiagnoses.tooth_id, toothIds))
+				.orderBy(desc(odontogramDiagnoses.is_primary), asc(odontogramDiagnoses.created_at))
+				.limit(1);
+			if (diagRows.length > 0 && diagRows[0].code && diagRows[0].display) {
+				return diagRows[0];
+			}
+		}
+	}
+
+	const soapDiagRows = await db.select({
+		is_primary: encounterDiagnoses.is_primary,
+		created_at: encounterDiagnoses.created_at,
+		code: terminologyMaster.code,
+		display: terminologyMaster.display
+	})
+		.from(encounterDiagnoses)
+		.leftJoin(terminologyMaster, eq(encounterDiagnoses.icd10_id, terminologyMaster.id))
+		.where(eq(encounterDiagnoses.encounter_id, encounterId))
+		.orderBy(desc(encounterDiagnoses.is_primary), asc(encounterDiagnoses.created_at))
+		.limit(1);
+	if (soapDiagRows.length > 0 && soapDiagRows[0].code && soapDiagRows[0].display) {
+		return soapDiagRows[0];
+	}
+	return null;
+}
+
+/**
+ * Sync encounter_prescriptions (KFA items) as Medication + MedicationRequest pairs.
+ */
+export async function syncEncounterPrescriptionsToSatusehat(encounterId) {
+	if (!encounterId) return [];
+
+	const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+	if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id) {
+		return [];
+	}
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+	if (!patient?.ihs_number) return [];
+
+	const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+
+	// Resolve primary ICD-10 diagnosis for optional MedicationRequest.reasonCode
+	const primaryDiagnosis = await getPrimaryDiagnosisForEncounter(encounterId);
+
+	const rows = await db.select({
+		id: encounterPrescriptions.id,
+		terminology_id: encounterPrescriptions.terminology_id,
+		dosage: encounterPrescriptions.dosage,
+		quantity: encounterPrescriptions.quantity,
+		quantity_unit: encounterPrescriptions.quantity_unit,
+		instruction: encounterPrescriptions.instruction,
+		satusehat_medication_id: encounterPrescriptions.satusehat_medication_id,
+		satusehat_id: encounterPrescriptions.satusehat_id,
+		created_at: encounterPrescriptions.created_at,
+		kfa_system: terminologyMaster.system,
+		kfa_code: terminologyMaster.code,
+		kfa_display: terminologyMaster.display
+	})
+		.from(encounterPrescriptions)
+		.leftJoin(terminologyMaster, eq(encounterPrescriptions.terminology_id, terminologyMaster.id))
+		.where(eq(encounterPrescriptions.encounter_id, encounterId));
+
+	const results = [];
+	for (const rx of rows) {
+		if (rx.kfa_system !== 'KFA' || !rx.kfa_code || !rx.kfa_display) {
+			console.warn(`Skipping SATUSEHAT Prescription sync (${rx.id}): missing KFA terminology`);
+			continue;
+		}
+
+		try {
+			const medPayload = buildMedicationPayload({
+				satusehatMedicationId: rx.satusehat_medication_id,
+				terminologyId: rx.terminology_id,
+				kfaCode: rx.kfa_code,
+				kfaDisplay: rx.kfa_display
+			});
+			const medRes = await sendFhirResource('Medication', medPayload);
+			const satusehatMedicationId = medRes?.id || rx.satusehat_medication_id;
+			if (!satusehatMedicationId) continue;
+
+			const reqPayload = buildMedicationRequestPayload({
+				prescription: rx,
+				encounter,
+				patient,
+				doctor,
+				satusehatMedicationId,
+				kfaDisplay: rx.kfa_display,
+				primaryDiagnosis
+			});
+			const reqRes = await sendFhirResource('MedicationRequest', reqPayload);
+			const satusehatRequestId = reqRes?.id || rx.satusehat_id;
+
+			await db.update(encounterPrescriptions)
+				.set({
+					satusehat_medication_id: satusehatMedicationId,
+					satusehat_id: satusehatRequestId || null,
+					satusehat_sent_at: new Date()
+				})
+				.where(eq(encounterPrescriptions.id, rx.id));
+
+			results.push({
+				id: rx.id,
+				satusehat_medication_id: satusehatMedicationId,
+				satusehat_id: satusehatRequestId
+			});
+		} catch (err) {
+			console.error(`SATUSEHAT MedicationRequest sync error (${rx.id}):`, err);
+		}
+	}
+
+	return results;
+}
+
+/**
+ * Sync patient_medication (KFA items) as Medication + MedicationStatement pairs.
+ */
+export async function syncPatientMedicationsToSatusehat({
+	patientId,
+	satusehatEncounterId = null,
+	encounterId = null,
+	onlyUnsent = false,
+	medicationIds = null
+}) {
+	if (!patientId) return [];
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, patientId)).limit(1);
+	if (!patient?.ihs_number) return [];
+
+	const conditions = [eq(patientMedication.patient_id, patientId)];
+	if (onlyUnsent) {
+		conditions.push(isNull(patientMedication.satusehat_id));
+	}
+	if (Array.isArray(medicationIds) && medicationIds.length > 0) {
+		conditions.push(inArray(patientMedication.id, medicationIds));
+	}
+
+	const rows = await db.select({
+		id: patientMedication.id,
+		encounter_id: patientMedication.encounter_id,
+		terminology_id: patientMedication.terminology_id,
+		dosage: patientMedication.dosage,
+		note: patientMedication.note,
+		clinical_status: patientMedication.clinical_status,
+		satusehat_medication_id: patientMedication.satusehat_medication_id,
+		satusehat_id: patientMedication.satusehat_id,
+		created_at: patientMedication.created_at,
+		kfa_system: terminologyMaster.system,
+		kfa_code: terminologyMaster.code,
+		kfa_display: terminologyMaster.display,
+		linked_ss_encounter_id: encounters.satusehat_encounter_id
+	})
+		.from(patientMedication)
+		.leftJoin(terminologyMaster, eq(patientMedication.terminology_id, terminologyMaster.id))
+		.leftJoin(encounters, eq(patientMedication.encounter_id, encounters.id))
+		.where(and(...conditions));
+
+	const results = [];
+	for (const med of rows) {
+		if (med.kfa_system !== 'KFA' || !med.kfa_code || !med.kfa_display) {
+			console.warn(`Skipping SATUSEHAT MedicationStatement sync (${med.id}): missing KFA terminology`);
+			continue;
+		}
+
+		const resolvedEncounterId = med.linked_ss_encounter_id || satusehatEncounterId || null;
+
+		try {
+			const medPayload = buildMedicationPayload({
+				satusehatMedicationId: med.satusehat_medication_id,
+				terminologyId: med.terminology_id,
+				kfaCode: med.kfa_code,
+				kfaDisplay: med.kfa_display
+			});
+			const medRes = await sendFhirResource('Medication', medPayload);
+			const satusehatMedicationId = medRes?.id || med.satusehat_medication_id;
+			if (!satusehatMedicationId) continue;
+
+			const stmtPayload = buildMedicationStatementPayload({
+				medication: med,
+				patient,
+				satusehatMedicationId,
+				kfaDisplay: med.kfa_display,
+				satusehatEncounterId: resolvedEncounterId
+			});
+			const stmtRes = await sendFhirResource('MedicationStatement', stmtPayload);
+			const satusehatStmtId = stmtRes?.id || med.satusehat_id;
+
+			await db.update(patientMedication)
+				.set({
+					satusehat_medication_id: satusehatMedicationId,
+					satusehat_id: satusehatStmtId || null,
+					satusehat_sent_at: new Date(),
+					...(med.encounter_id ? {} : encounterId ? { encounter_id: encounterId } : {})
+				})
+				.where(eq(patientMedication.id, med.id));
+
+			results.push({
+				id: med.id,
+				satusehat_medication_id: satusehatMedicationId,
+				satusehat_id: satusehatStmtId
+			});
+		} catch (err) {
+			console.error(`SATUSEHAT MedicationStatement sync error (${med.id}):`, err);
+		}
+	}
+
+	return results;
+}
+
+const LOINC_SYSTEM = 'http://loinc.org';
+const SNOMED_SYSTEM = 'http://snomed.info/sct';
+const CLINICAL_TERM_SYSTEM = 'http://terminology.kemkes.go.id/CodeSystem/clinical-term';
+
+const BLOOD_TYPE_MAP = {
+	A: { code: 'LA19710-5', display: 'Group A' },
+	B: { code: 'LA19709-7', display: 'Group B' },
+	AB: { code: 'LA28449-9', display: 'Group AB' },
+	O: { code: 'LA19708-9', display: 'Group O' }
+};
+
+const RHESUS_MAP = {
+	'+': { code: 'LA6576-8', display: 'Positive' },
+	'-': { code: 'LA6577-6', display: 'Negative' }
+};
+
+const FILLED_MATERIALS = new Set(['amf', 'gif', 'gif_fill', 'cof', 'cef', 'tcf', 'uif']);
+
+/**
+ * Build a FHIR R4 Observation payload for SATUSEHAT Kemenkes.
+ */
+export function buildObservationPayload({
+	satusehatId = null,
+	identifierValue,
+	categoryCode = 'exam',
+	categoryDisplay = 'Exam',
+	codeSystem,
+	code,
+	display,
+	patient,
+	satusehatEncounterId,
+	effectiveDateTime,
+	performer,
+	valueCodeableConcept = null,
+	valueBoolean = undefined,
+	valueInteger = undefined,
+	valueQuantity = null,
+	bodySite = null,
+	component = null,
+	interpretation = null,
+	orgId = SATUSEHAT_ORG_ID
+}) {
+	if (!orgId) {
+		throw new Error('SATUSEHAT_ORG_ID env variable is missing');
+	}
+	if (!patient?.ihs_number || !satusehatEncounterId || !performer?.ihs_practitioner_id) {
+		throw new Error('Patient ihs_number, satusehatEncounterId, and performer ihs_practitioner_id are required for Observation');
+	}
+
+	const payload = {
+		resourceType: 'Observation',
+		...(satusehatId ? { id: String(satusehatId) } : {}),
+		identifier: [
+			{
+				system: `http://sys-ids.kemkes.go.id/observation/${orgId}`,
+				use: 'official',
+				value: String(identifierValue)
+			}
+		],
+		status: 'final',
+		category: [
+			{
+				coding: [
+					{
+						system: 'http://terminology.hl7.org/CodeSystem/observation-category',
+						code: categoryCode,
+						display: categoryDisplay
+					}
+				]
+			}
+		],
+		code: {
+			coding: [
+				{
+					system: codeSystem,
+					code: String(code),
+					display
+				}
+			]
+		},
+		subject: {
+			reference: `Patient/${patient.ihs_number}`,
+			display: patient.nama_lengkap
+		},
+		encounter: {
+			reference: `Encounter/${satusehatEncounterId}`
+		},
+		effectiveDateTime: formatSatusehatUtcTimestamp(effectiveDateTime),
+		issued: formatSatusehatUtcTimestamp(effectiveDateTime),
+		performer: [
+			{
+				reference: `Practitioner/${performer.ihs_practitioner_id}`,
+				display: performer.name
+			}
+		]
+	};
+
+	if (valueCodeableConcept) payload.valueCodeableConcept = valueCodeableConcept;
+	if (typeof valueBoolean === 'boolean') payload.valueBoolean = valueBoolean;
+	if (typeof valueInteger === 'number') payload.valueInteger = valueInteger;
+	if (valueQuantity) payload.valueQuantity = valueQuantity;
+	if (bodySite) payload.bodySite = bodySite;
+	if (Array.isArray(component) && component.length > 0) payload.component = component;
+	if (Array.isArray(interpretation) && interpretation.length > 0) payload.interpretation = interpretation;
+
+	return payload;
+}
+
+async function upsertAndSendObservation({ encounterId, sourceType, sourceKey = '', buildPayloadFn }) {
+	const [existing] = await db.select()
+		.from(satusehatObservations)
+		.where(and(
+			eq(satusehatObservations.encounter_id, encounterId),
+			eq(satusehatObservations.source_type, sourceType),
+			eq(satusehatObservations.source_key, sourceKey)
+		))
+		.limit(1);
+
+	const payload = buildPayloadFn(existing?.satusehat_id || null);
+	const res = await sendFhirResource('Observation', payload);
+	const satusehatId = res?.id || existing?.satusehat_id;
+
+	if (satusehatId) {
+		if (existing) {
+			await db.update(satusehatObservations)
+				.set({ satusehat_id: satusehatId, satusehat_sent_at: new Date() })
+				.where(eq(satusehatObservations.id, existing.id));
+		} else {
+			await db.insert(satusehatObservations).values({
+				encounter_id: encounterId,
+				source_type: sourceType,
+				source_key: sourceKey,
+				satusehat_id: satusehatId,
+				satusehat_sent_at: new Date()
+			});
+		}
+	}
+
+	return satusehatId;
+}
+
+/**
+ * Sync Anamnesis Observations (Blood type, Rhesus, Pregnancy status for females).
+ */
+export async function syncEncounterAnamnesisObservations(encounterId) {
+	if (!encounterId) return [];
+
+	const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+	if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id) return [];
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+	if (!patient?.ihs_number) return [];
+
+	const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+	if (!doctor?.ihs_practitioner_id) return [];
+
+	const results = [];
+
+	// 1. Blood type
+	const bt = BLOOD_TYPE_MAP[patient.blood_type];
+	if (bt) {
+		try {
+			const id = await upsertAndSendObservation({
+				encounterId,
+				sourceType: 'blood_type',
+				buildPayloadFn: (satusehatId) => buildObservationPayload({
+					satusehatId,
+					identifierValue: `${encounterId}-BLOODTYPE`,
+					categoryCode: 'survey',
+					categoryDisplay: 'Survey',
+					codeSystem: LOINC_SYSTEM,
+					code: '883-9',
+					display: 'ABO group [Type] in Blood',
+					patient,
+					satusehatEncounterId: encounter.satusehat_encounter_id,
+					effectiveDateTime: encounter.created_at,
+					performer: doctor,
+					valueCodeableConcept: {
+						coding: [{ system: LOINC_SYSTEM, code: bt.code, display: bt.display }]
+					}
+				})
+			});
+			if (id) results.push({ source_type: 'blood_type', satusehat_id: id });
+		} catch (err) {
+			console.error(`SATUSEHAT BloodType Observation error (${encounterId}):`, err);
+		}
+	}
+
+	// 2. Rhesus
+	const rh = RHESUS_MAP[patient.rhesus];
+	if (rh) {
+		try {
+			const id = await upsertAndSendObservation({
+				encounterId,
+				sourceType: 'rhesus',
+				buildPayloadFn: (satusehatId) => buildObservationPayload({
+					satusehatId,
+					identifierValue: `${encounterId}-RHESUS`,
+					categoryCode: 'survey',
+					categoryDisplay: 'Survey',
+					codeSystem: LOINC_SYSTEM,
+					code: '10331-7',
+					display: 'Rh [Type] in Blood',
+					patient,
+					satusehatEncounterId: encounter.satusehat_encounter_id,
+					effectiveDateTime: encounter.created_at,
+					performer: doctor,
+					valueCodeableConcept: {
+						coding: [{ system: LOINC_SYSTEM, code: rh.code, display: rh.display }]
+					}
+				})
+			});
+			if (id) results.push({ source_type: 'rhesus', satusehat_id: id });
+		} catch (err) {
+			console.error(`SATUSEHAT Rhesus Observation error (${encounterId}):`, err);
+		}
+	}
+
+	// 3. Pregnancy status (female only, when explicitly recorded)
+	const pregVal = encounter.pregnancy_status !== null && encounter.pregnancy_status !== undefined
+		? encounter.pregnancy_status
+		: patient.pregnancy_status === true
+			? true
+			: null;
+
+	if (patient.gender === 'female' && pregVal !== null) {
+		try {
+			const pregCoding = pregVal
+				? { system: SNOMED_SYSTEM, code: '77386006', display: 'Pregnant' }
+				: { system: SNOMED_SYSTEM, code: '60001007', display: 'Not pregnant' };
+			const id = await upsertAndSendObservation({
+				encounterId,
+				sourceType: 'pregnancy',
+				buildPayloadFn: (satusehatId) => buildObservationPayload({
+					satusehatId,
+					identifierValue: `${encounterId}-PREGNANCY`,
+					categoryCode: 'survey',
+					categoryDisplay: 'Survey',
+					codeSystem: LOINC_SYSTEM,
+					code: '82810-3',
+					display: 'Pregnancy status',
+					patient,
+					satusehatEncounterId: encounter.satusehat_encounter_id,
+					effectiveDateTime: encounter.created_at,
+					performer: doctor,
+					valueCodeableConcept: { coding: [pregCoding] }
+				})
+			});
+			if (id) results.push({ source_type: 'pregnancy', satusehat_id: id });
+		} catch (err) {
+			console.error(`SATUSEHAT Pregnancy Observation error (${encounterId}):`, err);
+		}
+	}
+
+	return results;
+}
+
+/**
+ * Sync Odontogram Observations (exam-level, per-tooth, and DMF counts) to SATUSEHAT.
+ */
+export async function syncEncounterOdontogramObservations(encounterId) {
+	if (!encounterId) return [];
+
+	const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+	if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id) return [];
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+	if (!patient?.ihs_number) return [];
+
+	const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+	if (!doctor?.ihs_practitioner_id) return [];
+
+	const [odonto] = await db.select()
+		.from(encounterOdontograms)
+		.where(eq(encounterOdontograms.encounter_id, encounterId))
+		.limit(1);
+	if (!odonto) return [];
+
+	const results = [];
+	const effectiveAt = odonto.created_at || encounter.created_at;
+
+	// Helper for coded exam-level Observations
+	async function sendCodedExamObs({ sourceType, suffix, codeSystem, code, display, lookupCat, localValue }) {
+		const mapped = await lookupDentalCode(lookupCat, localValue);
+		if (!mapped) return;
+		try {
+			const id = await upsertAndSendObservation({
+				encounterId,
+				sourceType,
+				buildPayloadFn: (satusehatId) => buildObservationPayload({
+					satusehatId,
+					identifierValue: `${encounterId}-${suffix}`,
+					categoryCode: 'exam',
+					categoryDisplay: 'Exam',
+					codeSystem,
+					code,
+					display,
+					patient,
+					satusehatEncounterId: encounter.satusehat_encounter_id,
+					effectiveDateTime: effectiveAt,
+					performer: doctor,
+					valueCodeableConcept: { coding: [mapped] }
+				})
+			});
+			if (id) results.push({ source_type: sourceType, satusehat_id: id });
+		} catch (err) {
+			console.error(`SATUSEHAT ${sourceType} Observation error (${encounterId}):`, err);
+		}
+	}
+
+	// 1. Exam-level torus, palatum, occlusion
+	await sendCodedExamObs({
+		sourceType: 'torus_palatinus',
+		suffix: 'TORUS-PAL',
+		codeSystem: SNOMED_SYSTEM,
+		code: '46752004',
+		display: 'Torus palatinus',
+		lookupCat: 'torus_palatinus',
+		localValue: odonto.torus_palatinus
+	});
+	await sendCodedExamObs({
+		sourceType: 'torus_mandibularis',
+		suffix: 'TORUS-MAND',
+		codeSystem: SNOMED_SYSTEM,
+		code: '11625007',
+		display: 'Torus mandibularis',
+		lookupCat: 'torus_mandibularis',
+		localValue: odonto.torus_mandibularis
+	});
+	await sendCodedExamObs({
+		sourceType: 'palatum',
+		suffix: 'PALATUM',
+		codeSystem: LOINC_SYSTEM,
+		code: '32460-8',
+		display: 'Palate',
+		lookupCat: 'palatum',
+		localValue: odonto.palatum
+	});
+	await sendCodedExamObs({
+		sourceType: 'occlusion',
+		suffix: 'OCCLUSION',
+		codeSystem: SNOMED_SYSTEM,
+		code: '25272006',
+		display: 'Occlusion of teeth',
+		lookupCat: 'occlusion',
+		localValue: odonto.occlusi
+	});
+
+	// 2. Diastema & Anomalous teeth
+	if (odonto.diastema) {
+		const isNone = odonto.diastema.trim().toLowerCase() === 'tidak ada';
+		try {
+			const id = await upsertAndSendObservation({
+				encounterId,
+				sourceType: 'diastema',
+				buildPayloadFn: (satusehatId) => buildObservationPayload({
+					satusehatId,
+					identifierValue: `${encounterId}-DIASTEMA`,
+					categoryCode: 'exam',
+					categoryDisplay: 'Exam',
+					codeSystem: SNOMED_SYSTEM,
+					code: '734009000',
+					display: 'Diastema of teeth',
+					patient,
+					satusehatEncounterId: encounter.satusehat_encounter_id,
+					effectiveDateTime: effectiveAt,
+					performer: doctor,
+					valueCodeableConcept: {
+						coding: [{
+							system: CLINICAL_TERM_SYSTEM,
+							code: isNone ? 'OV000086' : 'OV000087',
+							display: isNone ? 'Tidak ada Diastema' : 'Terdapat Diastema'
+						}],
+						...(isNone ? {} : { text: odonto.diastema })
+					}
+				})
+			});
+			if (id) results.push({ source_type: 'diastema', satusehat_id: id });
+		} catch (err) {
+			console.error(`SATUSEHAT Diastema Observation error (${encounterId}):`, err);
+		}
+	}
+
+	if (odonto.gigi_anomali) {
+		const isNone = odonto.gigi_anomali.trim().toLowerCase() === 'tidak ada';
+		try {
+			const id = await upsertAndSendObservation({
+				encounterId,
+				sourceType: 'anomalous_teeth',
+				buildPayloadFn: (satusehatId) => buildObservationPayload({
+					satusehatId,
+					identifierValue: `${encounterId}-ANOMALI`,
+					categoryCode: 'exam',
+					categoryDisplay: 'Exam',
+					codeSystem: SNOMED_SYSTEM,
+					code: '81256000',
+					display: 'Anomalous tooth',
+					patient,
+					satusehatEncounterId: encounter.satusehat_encounter_id,
+					effectiveDateTime: effectiveAt,
+					performer: doctor,
+					valueCodeableConcept: {
+						coding: [{
+							system: CLINICAL_TERM_SYSTEM,
+							code: isNone ? 'OV000088' : 'OV000089',
+							display: isNone ? 'Tidak ada Gigi Anomali' : 'Terdapat Gigi Anomali'
+						}],
+						...(isNone ? {} : { text: odonto.gigi_anomali })
+					}
+				})
+			});
+			if (id) results.push({ source_type: 'anomalous_teeth', satusehat_id: id });
+		} catch (err) {
+			console.error(`SATUSEHAT Anomalous Teeth Observation error (${encounterId}):`, err);
+		}
+	}
+
+	// 3. Per-tooth Odontogram Observations + DMF counts
+	const teeth = await db.select()
+		.from(odontogramTeeth)
+		.where(eq(odontogramTeeth.odontogram_id, odonto.id));
+
+	if (teeth.length > 0) {
+		const toothIds = teeth.map((t) => t.id);
+		const allSurfaces = await db.select().from(odontogramSurfaces).where(inArray(odontogramSurfaces.tooth_id, toothIds));
+		const allRestorations = await db.select().from(odontogramRestorations).where(inArray(odontogramRestorations.tooth_id, toothIds));
+
+		const surfByTooth = new Map();
+		for (const s of allSurfaces) {
+			if (!surfByTooth.has(s.tooth_id)) surfByTooth.set(s.tooth_id, []);
+			surfByTooth.get(s.tooth_id).push(s.surface);
+		}
+		const restByTooth = new Map();
+		for (const r of allRestorations) {
+			if (!restByTooth.has(r.tooth_id)) restByTooth.set(r.tooth_id, []);
+			restByTooth.get(r.tooth_id).push(r);
+		}
+
+		let decayedCount = 0;
+		let missingCount = 0;
+		let filledCount = 0;
+
+		for (const tooth of teeth) {
+			const toothSurfaces = surfByTooth.get(tooth.id) || [];
+			const toothRests = restByTooth.get(tooth.id) || [];
+
+			// DMF count rules
+			if (tooth.keadaan === 'car' || tooth.keadaan === 'rrx' || tooth.keadaan === 'rrx_en') {
+				decayedCount++;
+			}
+			if (tooth.keadaan === 'mis') {
+				missingCount++;
+			}
+			if (
+				tooth.keadaan === 'cav' ||
+				toothRests.some((r) => FILLED_MATERIALS.has(r.bahan_restorasi) || r.restorasi === 'Dental Filling')
+			) {
+				filledCount++;
+			}
+
+			const bodySiteCode = await lookupDentalCode('tooth', tooth.tooth_number);
+			if (!bodySiteCode) continue;
+
+			const components = [];
+			for (const surf of toothSurfaces) {
+				const mappedSurf = await lookupDentalCode('surface', surf);
+				if (mappedSurf) {
+					components.push({
+						code: { coding: [{ system: LOINC_SYSTEM, code: '32889-8', display: 'Surface [Identifier] Tooth' }] },
+						valueCodeableConcept: { coding: [mappedSurf] }
+					});
+				}
+			}
+			if (tooth.keadaan) {
+				const mappedKeadaan = await lookupDentalCode('keadaan', tooth.keadaan);
+				if (mappedKeadaan) {
+					components.push({
+						code: { coding: [{ system: SNOMED_SYSTEM, code: '278544002', display: 'Tooth finding' }] },
+						valueCodeableConcept: { coding: [mappedKeadaan] }
+					});
+				}
+			}
+			for (const rest of toothRests) {
+				if (rest.bahan_restorasi) {
+					const mappedMat = await lookupDentalCode('bahan_restorasi', rest.bahan_restorasi);
+					if (mappedMat) {
+						components.push({
+							code: { coding: [{ system: SNOMED_SYSTEM, code: '432680005', display: 'Dental restoration material' }] },
+							valueCodeableConcept: { coding: [mappedMat] }
+						});
+					}
+				}
+				if (rest.restorasi) {
+					const mappedRest = await lookupDentalCode('restorasi', rest.restorasi);
+					if (mappedRest) {
+						components.push({
+							code: { coding: [{ system: SNOMED_SYSTEM, code: '251335007', display: 'Dental restoration' }] },
+							valueCodeableConcept: { coding: [mappedRest] }
+						});
+					}
+				}
+			}
+			if (tooth.bahan_protesa) {
+				const mappedProstMat = await lookupDentalCode('bahan_protesa', tooth.bahan_protesa);
+				if (mappedProstMat) {
+					components.push({
+						code: { coding: [{ system: SNOMED_SYSTEM, code: '256509009', display: 'Dental prosthesis material' }] },
+						valueCodeableConcept: { coding: [mappedProstMat] }
+					});
+				}
+			}
+			if (tooth.protesa) {
+				const mappedProst = await lookupDentalCode('protesa', tooth.protesa);
+				if (mappedProst) {
+					components.push({
+						code: { coding: [{ system: LOINC_SYSTEM, code: '34026-5', display: 'Dental prosthesis' }] },
+						valueCodeableConcept: { coding: [mappedProst] }
+					});
+				}
+			}
+
+			try {
+				const id = await upsertAndSendObservation({
+					encounterId,
+					sourceType: 'odontogram_tooth',
+					sourceKey: String(tooth.id),
+					buildPayloadFn: (satusehatId) => buildObservationPayload({
+						satusehatId,
+						identifierValue: tooth.id,
+						categoryCode: 'exam',
+						categoryDisplay: 'Exam',
+						codeSystem: CLINICAL_TERM_SYSTEM,
+						code: 'OC000061',
+						display: 'Pemeriksaan Odontogram',
+						patient,
+						satusehatEncounterId: encounter.satusehat_encounter_id,
+						effectiveDateTime: tooth.created_at || effectiveAt,
+						performer: doctor,
+						valueBoolean: true,
+						bodySite: { coding: [bodySiteCode] },
+						component: components
+					})
+				});
+				if (id) results.push({ source_type: 'odontogram_tooth', source_key: tooth.id, satusehat_id: id });
+			} catch (err) {
+				console.error(`SATUSEHAT Tooth Observation error (${tooth.tooth_number}):`, err);
+			}
+		}
+
+		// 4. DMF counts
+		const dmfCounts = [
+			{ sourceType: 'decayed_count', suffix: 'DECAYED', code: '251319000', display: 'Decayed tooth count', value: decayedCount },
+			{ sourceType: 'missing_count', suffix: 'MISSING', code: '251317003', display: 'Missing tooth count', value: missingCount },
+			{ sourceType: 'filled_count', suffix: 'FILLED', code: '251318008', display: 'Filled tooth count', value: filledCount }
+		];
+		for (const item of dmfCounts) {
+			try {
+				const id = await upsertAndSendObservation({
+					encounterId,
+					sourceType: item.sourceType,
+					buildPayloadFn: (satusehatId) => buildObservationPayload({
+						satusehatId,
+						identifierValue: `${encounterId}-${item.suffix}`,
+						categoryCode: 'exam',
+						categoryDisplay: 'Exam',
+						codeSystem: SNOMED_SYSTEM,
+						code: item.code,
+						display: item.display,
+						patient,
+						satusehatEncounterId: encounter.satusehat_encounter_id,
+						effectiveDateTime: effectiveAt,
+						performer: doctor,
+						valueInteger: item.value
+					})
+				});
+				if (id) results.push({ source_type: item.sourceType, satusehat_id: id });
+			} catch (err) {
+				console.error(`SATUSEHAT ${item.sourceType} Observation error (${encounterId}):`, err);
+			}
+		}
+	}
+
+	return results;
+}
+
+const EDUCATION_CODE_MAP = new Map(EDUCATION_CODES.map((e) => [e.key, e]));
+
+async function resolveEncounterLocation(encounter) {
+	if (encounter?.location_id) {
+		const [loc] = await db.select().from(locations).where(eq(locations.id, encounter.location_id)).limit(1);
+		if (loc) return loc;
+	}
+	const [firstLoc] = await db.select().from(locations).orderBy(asc(locations.created_at)).limit(1);
+	return firstLoc || (env.SATUSEHAT_LOCATION_ID
+		? { id: env.SATUSEHAT_LOCATION_ID, name: env.SATUSEHAT_LOCATION_NAME || 'Poli Gigi' }
+		: null);
+}
+
+/**
+ * Build a FHIR R4 Procedure payload for SATUSEHAT Kemenkes.
+ * Supports both Odontogram ICD-9-CM procedures and Patient Education procedures.
+ */
+export function buildProcedurePayload({
+	satusehatId = null,
+	identifierValue,
+	status = 'completed',
+	categoryCoding = null,
+	codeSystem,
+	code,
+	display,
+	patient,
+	satusehatEncounterId,
+	performedDateTime,
+	performer,
+	location = null,
+	reasonCode = null,
+	bodySite = null,
+	orgId = SATUSEHAT_ORG_ID
+}) {
+	if (!orgId) {
+		throw new Error('SATUSEHAT_ORG_ID env variable is missing');
+	}
+	if (!patient?.ihs_number || !satusehatEncounterId || !performer?.ihs_practitioner_id) {
+		throw new Error('Patient ihs_number, satusehatEncounterId, and performer ihs_practitioner_id are required for Procedure');
+	}
+	if (!code || !display) {
+		throw new Error('Procedure code and display are required');
+	}
+
+	const payload = {
+		resourceType: 'Procedure',
+		...(satusehatId ? { id: String(satusehatId) } : {}),
+		identifier: [
+			{
+				system: `http://sys-ids.kemkes.go.id/procedure/${orgId}`,
+				use: 'official',
+				value: String(identifierValue)
+			}
+		],
+		status: status || 'completed',
+		code: {
+			coding: [
+				{
+					system: codeSystem,
+					code: String(code),
+					display
+				}
+			]
+		},
+		subject: {
+			reference: `Patient/${patient.ihs_number}`,
+			display: patient.nama_lengkap
+		},
+		encounter: {
+			reference: `Encounter/${satusehatEncounterId}`
+		},
+		performedDateTime: formatSatusehatUtcTimestamp(performedDateTime),
+		performer: [
+			{
+				actor: {
+					reference: `Practitioner/${performer.ihs_practitioner_id}`,
+					display: performer.name
+				}
+			}
+		]
+	};
+
+	if (categoryCoding) {
+		payload.category = { coding: [categoryCoding] };
+	}
+
+	if (location?.id) {
+		payload.location = {
+			reference: `Location/${location.id}`,
+			display: location.name || 'Poli Gigi'
+		};
+	}
+
+	if (reasonCode?.code && reasonCode?.display) {
+		payload.reasonCode = [
+			{
+				coding: [
+					{
+						system: 'http://hl7.org/fhir/sid/icd-10',
+						code: String(reasonCode.code),
+						display: reasonCode.display
+					}
+				]
+			}
+		];
+	}
+
+	if (Array.isArray(bodySite) && bodySite.length > 0) {
+		payload.bodySite = bodySite;
+	}
+
+	return payload;
+}
+
+/**
+ * Sync odontogram_procedures for an encounter, grouped by (encounter_id, icd9cm_id).
+ * Sends one Procedure per unique ICD-9-CM with one bodySite entry per tooth,
+ * and writes the returned satusehat_id back to every grouped row.
+ */
+export async function syncEncounterProceduresToSatusehat(encounterId) {
+	if (!encounterId) return [];
+
+	const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+	if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id) return [];
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+	if (!patient?.ihs_number) return [];
+
+	const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+	if (!doctor?.ihs_practitioner_id) return [];
+
+	const location = await resolveEncounterLocation(encounter);
+
+	const results = [];
+	const odontoList = await db.select({ id: encounterOdontograms.id })
+		.from(encounterOdontograms)
+		.where(eq(encounterOdontograms.encounter_id, encounterId))
+		.limit(1);
+
+	const teeth = odontoList.length > 0
+		? await db.select({
+			id: odontogramTeeth.id,
+			tooth_number: odontogramTeeth.tooth_number
+		})
+			.from(odontogramTeeth)
+			.where(eq(odontogramTeeth.odontogram_id, odontoList[0].id))
+		: [];
+
+	if (teeth.length > 0) {
+		const toothIds = teeth.map((t) => t.id);
+		const toothNumberById = new Map(teeth.map((t) => [t.id, t.tooth_number]));
+
+		const performerUsers = alias(users, 'proc_performers');
+		const procRows = await db.select({
+			id: odontogramProcedures.id,
+			tooth_id: odontogramProcedures.tooth_id,
+			icd9cm_id: odontogramProcedures.icd9cm_id,
+			status: odontogramProcedures.status,
+			performed_at: odontogramProcedures.performed_at,
+			satusehat_id: odontogramProcedures.satusehat_id,
+			created_at: odontogramProcedures.created_at,
+			codeSystem: terminologyMaster.system,
+			code: terminologyMaster.code,
+			display: terminologyMaster.display,
+			performer_ihs_id: performerUsers.ihs_practitioner_id,
+			performer_name: performerUsers.name
+		})
+			.from(odontogramProcedures)
+			.leftJoin(terminologyMaster, eq(odontogramProcedures.icd9cm_id, terminologyMaster.id))
+			.leftJoin(performerUsers, eq(odontogramProcedures.performed_by, performerUsers.id))
+			.where(inArray(odontogramProcedures.tooth_id, toothIds))
+			.orderBy(asc(odontogramProcedures.created_at));
+
+		if (procRows.length > 0) {
+			// Load diagnoses on the same teeth for optional reasonCode (primary ICD-10 preferred)
+			const diagRows = await db.select({
+				tooth_id: odontogramDiagnoses.tooth_id,
+				is_primary: odontogramDiagnoses.is_primary,
+				created_at: odontogramDiagnoses.created_at,
+				code: terminologyMaster.code,
+				display: terminologyMaster.display
+			})
+				.from(odontogramDiagnoses)
+				.leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id))
+				.where(inArray(odontogramDiagnoses.tooth_id, toothIds))
+				.orderBy(desc(odontogramDiagnoses.is_primary), asc(odontogramDiagnoses.created_at));
+
+			const primaryDiagByTooth = new Map();
+			for (const d of diagRows) {
+				if (d.code && d.display && !primaryDiagByTooth.has(d.tooth_id)) {
+					primaryDiagByTooth.set(d.tooth_id, { code: d.code, display: d.display });
+				}
+			}
+
+			const groups = new Map();
+			for (const row of procRows) {
+				if (row.codeSystem !== 'ICD-9-CM' || !row.code || !row.display) {
+					console.warn(`Skipping SATUSEHAT Procedure sync (${row.id}): missing ICD-9-CM terminology`);
+					continue;
+				}
+				const toothNum = toothNumberById.get(row.tooth_id);
+				const existing = groups.get(row.icd9cm_id);
+				if (!existing) {
+					groups.set(row.icd9cm_id, {
+						icd9cm_id: row.icd9cm_id,
+						code: row.code,
+						display: row.display,
+						status: row.status || 'completed',
+						performedDateTime: row.performed_at || row.created_at,
+						satusehat_id: row.satusehat_id || null,
+						performer: row.performer_ihs_id
+							? { ihs_practitioner_id: row.performer_ihs_id, name: row.performer_name }
+							: doctor,
+						reasonCode: primaryDiagByTooth.get(row.tooth_id) || null,
+						rowIds: [row.id],
+						toothNumbers: toothNum ? [toothNum] : []
+					});
+				} else {
+					existing.rowIds.push(row.id);
+					if (!existing.satusehat_id && row.satusehat_id) existing.satusehat_id = row.satusehat_id;
+					if (!existing.reasonCode && primaryDiagByTooth.get(row.tooth_id)) {
+						existing.reasonCode = primaryDiagByTooth.get(row.tooth_id);
+					}
+					if (toothNum && !existing.toothNumbers.includes(toothNum)) existing.toothNumbers.push(toothNum);
+				}
+			}
+
+			for (const group of groups.values()) {
+				const bodySite = [];
+				for (const toothNum of group.toothNumbers) {
+					const mappedTooth = await lookupDentalCode('tooth', toothNum);
+					if (mappedTooth) {
+						bodySite.push({ coding: [mappedTooth] });
+					}
+				}
+
+				try {
+					const payload = buildProcedurePayload({
+						satusehatId: group.satusehat_id,
+						identifierValue: `${encounterId}-${group.code}`,
+						status: group.status,
+						codeSystem: 'http://hl7.org/fhir/sid/icd-9-cm',
+						code: group.code,
+						display: group.display,
+						patient,
+						satusehatEncounterId: encounter.satusehat_encounter_id,
+						performedDateTime: group.performedDateTime,
+						performer: group.performer,
+						location,
+						reasonCode: group.reasonCode,
+						bodySite
+					});
+					const synced = await sendFhirResource('Procedure', payload);
+					const procedureId = synced?.id || group.satusehat_id;
+					if (procedureId) {
+						await db.update(odontogramProcedures)
+							.set({
+								satusehat_id: procedureId,
+								satusehat_sent_at: new Date()
+							})
+							.where(inArray(odontogramProcedures.id, group.rowIds));
+						results.push({ icd9cm_id: group.icd9cm_id, satusehat_id: procedureId });
+					}
+				} catch (err) {
+					console.error(`SATUSEHAT Procedure sync error (${group.code}):`, err);
+				}
+			}
+		}
+	}
+
+	// Sync SOAP-mode procedures (encounter_procedures)
+	const soapPerfUsers = alias(users, 'soap_proc_performers');
+	const soapProcRows = await db.select({
+		id: encounterProcedures.id,
+		icd9cm_id: encounterProcedures.icd9cm_id,
+		status: encounterProcedures.status,
+		performed_at: encounterProcedures.performed_at,
+		satusehat_id: encounterProcedures.satusehat_id,
+		created_at: encounterProcedures.created_at,
+		codeSystem: terminologyMaster.system,
+		code: terminologyMaster.code,
+		display: terminologyMaster.display,
+		performer_ihs_id: soapPerfUsers.ihs_practitioner_id,
+		performer_name: soapPerfUsers.name
+	})
+		.from(encounterProcedures)
+		.leftJoin(terminologyMaster, eq(encounterProcedures.icd9cm_id, terminologyMaster.id))
+		.leftJoin(soapPerfUsers, eq(encounterProcedures.performed_by, soapPerfUsers.id))
+		.where(eq(encounterProcedures.encounter_id, encounterId))
+		.orderBy(asc(encounterProcedures.created_at));
+
+	if (soapProcRows.length > 0) {
+		const primarySoapDiag = await getPrimaryDiagnosisForEncounter(encounterId);
+		for (const row of soapProcRows) {
+			if (row.codeSystem !== 'ICD-9-CM' || !row.code || !row.display) continue;
+			try {
+				const payload = buildProcedurePayload({
+					satusehatId: row.satusehat_id,
+					identifierValue: `${encounterId}-${row.code}`,
+					status: row.status || 'completed',
+					codeSystem: 'http://hl7.org/fhir/sid/icd-9-cm',
+					code: row.code,
+					display: row.display,
+					patient,
+					satusehatEncounterId: encounter.satusehat_encounter_id,
+					performedDateTime: row.performed_at || row.created_at,
+					performer: row.performer_ihs_id
+						? { ihs_practitioner_id: row.performer_ihs_id, name: row.performer_name }
+						: doctor,
+					location,
+					reasonCode: primarySoapDiag,
+					bodySite: []
+				});
+				const synced = await sendFhirResource('Procedure', payload);
+				const procedureId = synced?.id || row.satusehat_id;
+				if (procedureId) {
+					await db.update(encounterProcedures)
+						.set({
+							satusehat_id: procedureId,
+							satusehat_sent_at: new Date()
+						})
+						.where(eq(encounterProcedures.id, row.id));
+					results.push({ icd9cm_id: row.icd9cm_id, satusehat_id: procedureId });
+				}
+			} catch (err) {
+				console.error(`SATUSEHAT SOAP Procedure sync error (${row.code}):`, err);
+			}
+		}
+	}
+
+	return results;
+}
+
+/**
+ * Sync encounter_education rows (5 education types) as Procedure resources to SATUSEHAT.
+ */
+export async function syncEncounterEducationToSatusehat(encounterId) {
+	if (!encounterId) return [];
+
+	const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+	if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id) return [];
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+	if (!patient?.ihs_number) return [];
+
+	const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+	if (!doctor?.ihs_practitioner_id) return [];
+
+	const rows = await db.select()
+		.from(encounterEducation)
+		.where(eq(encounterEducation.encounter_id, encounterId));
+
+	const results = [];
+	for (const row of rows) {
+		const eduMeta = EDUCATION_CODE_MAP.get(row.education_key);
+		if (!eduMeta) continue;
+
+		try {
+			const payload = buildProcedurePayload({
+				satusehatId: row.satusehat_id,
+				identifierValue: `${encounterId}-EDU-${row.education_key}`,
+				status: 'completed',
+				categoryCoding: {
+					system: SNOMED_SYSTEM,
+					code: '409073007',
+					display: 'Education'
+				},
+				codeSystem: eduMeta.system,
+				code: eduMeta.code,
+				display: eduMeta.display,
+				patient,
+				satusehatEncounterId: encounter.satusehat_encounter_id,
+				performedDateTime: row.created_at,
+				performer: doctor
+			});
+			const synced = await sendFhirResource('Procedure', payload);
+			const procedureId = synced?.id || row.satusehat_id;
+			if (procedureId) {
+				await db.update(encounterEducation)
+					.set({
+						satusehat_id: procedureId,
+						satusehat_sent_at: new Date()
+					})
+					.where(eq(encounterEducation.id, row.id));
+				results.push({ education_key: row.education_key, satusehat_id: procedureId });
+			}
+		} catch (err) {
+			console.error(`SATUSEHAT Education Procedure sync error (${row.education_key}):`, err);
+		}
+	}
+
+	return results;
+}
+
+/**
+ * Build a FHIR R4 ServiceRequest payload for SATUSEHAT Kemenkes (Requirements 12 & 13).
+ */
+export function buildServiceRequestPayload({
+	referral,
+	encounter,
+	patient,
+	requester = null,
+	performer = null,
+	primaryDiagnosis = null,
+	orgId = SATUSEHAT_ORG_ID,
+	emergencyContact = env.SATUSEHAT_EMERGENCY_CONTACT
+}) {
+	if (!orgId) {
+		throw new Error('SATUSEHAT_ORG_ID env variable is missing');
+	}
+	if (!patient?.ihs_number || !encounter?.satusehat_encounter_id) {
+		throw new Error('Patient ihs_number and satusehat_encounter_id are required for ServiceRequest');
+	}
+
+	const followUpType = referral.follow_up_type || 'control';
+	const followUpCoding = FOLLOW_UP_CODES[followUpType];
+	if (!followUpCoding?.code) {
+		throw new Error(`No SATUSEHAT ServiceRequest coding configured for follow_up_type="${followUpType}"`);
+	}
+
+	const occurrenceDate = referral.occurrence_date || referral.referral_date;
+	if (!occurrenceDate) {
+		throw new Error('occurrenceDateTime (occurrence_date or referral_date) is required for ServiceRequest');
+	}
+
+	const payload = {
+		resourceType: 'ServiceRequest',
+		...(referral.satusehat_id ? { id: String(referral.satusehat_id) } : {}),
+		identifier: [
+			{
+				system: `http://sys-ids.kemkes.go.id/servicerequest/${orgId}`,
+				use: 'official',
+				value: String(referral.id)
+			}
+		],
+		status: referral.status || 'active',
+		intent: 'original-order',
+		priority: 'routine',
+		code: {
+			coding: [followUpCoding]
+		},
+		subject: {
+			reference: `Patient/${patient.ihs_number}`,
+			display: patient.nama_lengkap
+		},
+		encounter: {
+			reference: `Encounter/${encounter.satusehat_encounter_id}`
+		},
+		occurrenceDateTime: formatSatusehatUtcTimestamp(
+			/^\d{4}-\d{2}-\d{2}$/.test(String(occurrenceDate).trim())
+				? `${String(occurrenceDate).trim()}T00:00:00+07:00`
+				: occurrenceDate
+		),
+		authoredOn: formatSatusehatUtcTimestamp(referral.created_at)
+	};
+
+	if (requester?.ihs_practitioner_id) {
+		payload.requester = {
+			reference: `Practitioner/${requester.ihs_practitioner_id}`,
+			display: requester.name
+		};
+	}
+
+	if (performer?.ihs_practitioner_id) {
+		payload.performer = [
+			{
+				reference: `Practitioner/${performer.ihs_practitioner_id}`,
+				display: performer.name
+			}
+		];
+	}
+
+	if (primaryDiagnosis?.code && primaryDiagnosis?.display) {
+		payload.reasonCode = [
+			{
+				coding: [
+					{
+						system: 'http://hl7.org/fhir/sid/icd-10',
+						code: String(primaryDiagnosis.code),
+						display: primaryDiagnosis.display
+					}
+				]
+			}
+		];
+	}
+
+	const baseInstruction = referral.patient_instruction ? String(referral.patient_instruction).trim() : '';
+	if (baseInstruction || emergencyContact) {
+		const parts = [];
+		if (baseInstruction) parts.push(baseInstruction);
+		if (emergencyContact) parts.push(`Dalam keadaan darurat dapat menghubungi klinik di nomor ${emergencyContact}`);
+		payload.patientInstruction = parts.join(' ');
+	}
+
+	if (referral.note && String(referral.note).trim().length > 0) {
+		payload.note = [{ text: String(referral.note).trim() }];
+	}
+
+	return payload;
+}
+
+/**
+ * Sync encounter_referrals rows as ServiceRequest resources to SATUSEHAT.
+ */
+export async function syncEncounterReferralsToSatusehat(encounterId) {
+	if (!encounterId) return [];
+
+	const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+	if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id) return [];
+
+	const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+	if (!patient?.ihs_number) return [];
+
+	const [requester] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+
+	// Resolve primary ICD-10 diagnosis for optional reasonCode
+	const primaryDiagnosis = await getPrimaryDiagnosisForEncounter(encounterId);
+
+	const rows = await db.select()
+		.from(encounterReferrals)
+		.where(eq(encounterReferrals.encounter_id, encounterId));
+
+	const results = [];
+	for (const row of rows) {
+		const followUpType = row.follow_up_type || 'control';
+		if (!FOLLOW_UP_CODES[followUpType]?.code) {
+			console.warn(`Skipping SATUSEHAT ServiceRequest sync (${row.id}): no code configured for follow_up_type="${followUpType}"`);
+			continue;
+		}
+
+		let performer = null;
+		if (row.target_doctor_id) {
+			const [targetDoc] = await db.select().from(users).where(eq(users.id, row.target_doctor_id)).limit(1);
+			if (targetDoc?.ihs_practitioner_id) performer = targetDoc;
+		} else if (row.doctor_code) {
+			const [matchedDoc] = await db.select().from(users).where(eq(users.doctor_code, row.doctor_code)).limit(1);
+			if (matchedDoc?.ihs_practitioner_id) performer = matchedDoc;
+		}
+
+		try {
+			const payload = buildServiceRequestPayload({
+				referral: row,
+				encounter,
+				patient,
+				requester,
+				performer,
+				primaryDiagnosis
+			});
+			const synced = await sendFhirResource('ServiceRequest', payload);
+			const srId = synced?.id || row.satusehat_id;
+			if (srId) {
+				await db.update(encounterReferrals)
+					.set({
+						satusehat_id: srId,
+						satusehat_sent_at: new Date()
+					})
+					.where(eq(encounterReferrals.id, row.id));
+				results.push({ id: row.id, satusehat_id: srId });
+			}
+		} catch (err) {
+			console.error(`SATUSEHAT ServiceRequest sync error (${row.id}):`, err);
+		}
+	}
+
+	return results;
 }

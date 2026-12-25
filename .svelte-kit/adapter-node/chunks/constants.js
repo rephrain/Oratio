@@ -67,6 +67,32 @@ const ALLERGY_REACTIONS = [
   { code: "702809001", display: "Drug reaction with eosinophilia and systemic symptoms" },
   { code: "768962006", display: "Lyell syndrome" }
 ];
+const ALLERGY_CATEGORIES = [
+  {
+    code: "food",
+    system: "http://hl7.org/fhir/allergy-intolerance-category",
+    display: "Food",
+    definition: "Any substance consumed to provide nutritional support for the body."
+  },
+  {
+    code: "medication",
+    system: "http://hl7.org/fhir/allergy-intolerance-category",
+    display: "Medication",
+    definition: "Substances administered to achieve a physiological effect."
+  },
+  {
+    code: "environment",
+    system: "http://hl7.org/fhir/allergy-intolerance-category",
+    display: "Environment",
+    definition: "Any substances that are encountered in the environment, including any substance not already classified as food, medication, or biologic."
+  },
+  {
+    code: "biologic",
+    system: "http://hl7.org/fhir/allergy-intolerance-category",
+    display: "Biologic",
+    definition: "A preparation that is synthesized from living organisms or their products, especially a human or animal protein, such as a hormone or antitoxin, that is used as a diagnostic, preventive, or therapeutic agent. Examples of biologic medications include: vaccines; allergenic extracts, which are used for both diagnosis and treatment (for example, allergy shots); gene therapies; cellular therapies. There are other biologic products, such as tissues, which are not typically associated with allergies."
+  }
+];
 const KEADAAN = [
   { key: "sou", label: "Gigi sehat, normal, tanpa kelainan" },
   { key: "non", label: "Gigi tidak ada/ tidak diketahui" },
@@ -82,10 +108,10 @@ const KEADAAN = [
   { key: "nvt", label: "Gigi Non-Vital" },
   { key: "rrx", label: "Sisa Akar" },
   { key: "mis", label: "Gigi Hilang" },
-  { key: "Pre", label: "tooth present" },
-  { key: "non", label: "no information" },
+  { key: "prs", label: "tooth present" },
+  { key: "nin", label: "no information" },
   { key: "eru", label: "erupting" },
-  { key: "rrx", label: "Retained root" },
+  { key: "rrx_en", label: "Retained root" },
   { key: "ppx", label: "Parapulpal pin" },
   { key: "rex", label: "Resorption" },
   { key: "dex", label: "Denticle" },
@@ -115,7 +141,7 @@ const BAHAN_RESTORASI = [
   { key: "gif", label: "GIC/ Silika" },
   { key: "cof", label: "Composite filling" },
   { key: "fis", label: "Fissure Sealant" },
-  { key: "gif", label: "glass ionomer filling" },
+  { key: "gif_fill", label: "glass ionomer filling" },
   { key: "cef", label: "ceramic filling" },
   { key: "tcf", label: "tooth coloured filling" },
   { key: "uif", label: "unidentified filing" },
@@ -162,6 +188,24 @@ const PROTESA = [
   { key: "hld", label: "Hybrid lower denture" },
   { key: "hud", label: "Hybrid upper denture" }
 ];
+const REASON_CATEGORIES = [
+  { key: "finding", label: "Finding", snomedCode: "404684003" },
+  { key: "procedure", label: "Procedure", snomedCode: "71388002" },
+  { key: "situation", label: "Situation", snomedCode: "243796009" },
+  { key: "event", label: "Event", snomedCode: "272379006" }
+];
+const DIAGNOSIS_ROLES = [
+  { code: "CC", display: "Chief complaint", system: "http://terminology.hl7.org/CodeSystem/diagnosis-role" },
+  { code: "AD", display: "Admission diagnosis", system: "http://terminology.hl7.org/CodeSystem/diagnosis-role" },
+  { code: "DD", display: "Discharge diagnosis", system: "http://terminology.hl7.org/CodeSystem/diagnosis-role" },
+  { code: "CM", display: "Comorbidity diagnosis", system: "http://terminology.hl7.org/CodeSystem/diagnosis-role" },
+  { code: "pre-op", display: "pre-op diagnosis", system: "http://terminology.hl7.org/CodeSystem/diagnosis-role" },
+  { code: "post-op", display: "post-op diagnosis", system: "http://terminology.hl7.org/CodeSystem/diagnosis-role" },
+  { code: "billing", display: "Billing", system: "http://terminology.hl7.org/CodeSystem/diagnosis-role" }
+];
+const FOLLOW_UP_CODES = {
+  control: { system: "http://snomed.info/sct", code: "185389009", display: "Follow-up visit" }
+};
 const ADMIN_TABLES = {
   "users": {
     label: "Users",
@@ -173,6 +217,7 @@ const ADMIN_TABLES = {
       { key: "password", label: "Password", type: "password", placeholder: "Leave blank to keep current" },
       { key: "role", label: "Role", type: "select", required: true, options: ["admin", "kasir", "dokter", "suster"] },
       { key: "doctor_code", label: "Doctor Code", type: "text", maxLength: 5 },
+      { key: "ihs_practitioner_id", label: "IHS Practitioner ID", type: "text", maxLength: 30, placeholder: "e.g. N10000001" },
       { key: "profile_image_url", label: "Profile Image URL", type: "image" },
       { key: "is_active", label: "Is Active", type: "boolean", defaultValue: true },
       {
@@ -253,6 +298,7 @@ const ADMIN_TABLES = {
     fields: [
       { key: "id", label: "ID (O000001 format)", type: "text", required: true, maxLength: 10, editReadOnly: true },
       { key: "nik", label: "NIK", type: "text", maxLength: 20 },
+      { key: "ihs_number", label: "IHS Number", type: "text", maxLength: 30, placeholder: "SATUSEHAT Patient IHS Number" },
       { key: "nama_lengkap", label: "Nama Lengkap", type: "text", required: true },
       { key: "birth_date", label: "Tanggal Lahir", type: "date", required: true },
       { key: "birthplace", label: "Tempat Lahir", type: "text" },
@@ -295,9 +341,12 @@ const ADMIN_TABLES = {
     fields: [
       { key: "id", label: "ID", type: "uuid", readOnly: true, autoGenerate: true },
       { key: "patient_id", label: "Patient", type: "fk", required: true, fkTable: "patients", fkLabel: "nama_lengkap" },
+      { key: "encounter_id", label: "Encounter", type: "fk", fkTable: "encounters", fkLabel: "id" },
       { key: "terminology_id", label: "Terminology", type: "fk", fkTable: "terminology", fkLabel: "display" },
       { key: "type", label: "Type", type: "select", required: true, options: ["personal", "family"] },
       { key: "description", label: "Description", type: "textarea" },
+      { key: "satusehat_id", label: "SATUSEHAT ID", type: "uuid", readOnly: true },
+      { key: "satusehat_sent_at", label: "SATUSEHAT Sent At", type: "datetime", readOnly: true },
       { key: "created_at", label: "Created At", type: "datetime", readOnly: true }
     ]
   },
@@ -308,8 +357,23 @@ const ADMIN_TABLES = {
       { key: "id", label: "ID", type: "uuid", readOnly: true, autoGenerate: true },
       { key: "patient_id", label: "Patient", type: "fk", required: true, fkTable: "patients", fkLabel: "nama_lengkap" },
       { key: "substance_id", label: "Substance (Terminology)", type: "fk", fkTable: "terminology", fkLabel: "display" },
-      { key: "reaction", label: "Reaction Code", type: "text", maxLength: 50 },
-      { key: "reaction_display", label: "Reaction Display", type: "text" },
+      {
+        key: "category",
+        label: "Category",
+        type: "select",
+        required: true,
+        options: ALLERGY_CATEGORIES.map((c) => ({ value: c.code, label: c.display }))
+      },
+      {
+        key: "reaction",
+        label: "Reaction (SNOMED)",
+        type: "select",
+        options: ALLERGY_REACTIONS.map((r) => ({ value: r.code, label: `${r.display} (${r.code})` }))
+      },
+      { key: "reaction_display", label: "Reaction Display", type: "text", placeholder: "Auto-filled from Reaction if blank" },
+      { key: "recorded_by", label: "Recorded By", type: "fk", fkTable: "users", fkLabel: "name" },
+      { key: "satusehat_id", label: "SATUSEHAT ID", type: "uuid", readOnly: true },
+      { key: "satusehat_sent_at", label: "SATUSEHAT Sent At", type: "datetime", readOnly: true },
       { key: "created_at", label: "Created At", type: "datetime", readOnly: true }
     ]
   },
@@ -319,10 +383,15 @@ const ADMIN_TABLES = {
     fields: [
       { key: "id", label: "ID", type: "uuid", readOnly: true, autoGenerate: true },
       { key: "patient_id", label: "Patient", type: "fk", required: true, fkTable: "patients", fkLabel: "nama_lengkap" },
+      { key: "encounter_id", label: "Encounter", type: "fk", fkTable: "encounters", fkLabel: "id" },
       { key: "terminology_id", label: "Medication (Terminology)", type: "fk", fkTable: "terminology", fkLabel: "display" },
       { key: "dosage_form", label: "Dosage Form", type: "text" },
       { key: "dosage", label: "Dosage", type: "text" },
       { key: "note", label: "Note", type: "textarea" },
+      { key: "clinical_status", label: "Clinical Status", type: "select", options: ["active", "completed", "stopped"], defaultValue: "active" },
+      { key: "satusehat_medication_id", label: "SATUSEHAT Medication ID", type: "uuid", readOnly: true },
+      { key: "satusehat_id", label: "SATUSEHAT Statement ID", type: "uuid", readOnly: true },
+      { key: "satusehat_sent_at", label: "SATUSEHAT Sent At", type: "datetime", readOnly: true },
       { key: "created_at", label: "Created At", type: "datetime", readOnly: true }
     ]
   },
@@ -331,7 +400,7 @@ const ADMIN_TABLES = {
     schema: "terminologyMaster",
     fields: [
       { key: "id", label: "ID", type: "uuid", readOnly: true, autoGenerate: true },
-      { key: "system", label: "System", type: "select", required: true, options: ["SNOMED", "ICD-10", "ICD-9-CM", "KFA"] },
+      { key: "system", label: "System", type: "select", required: true, options: ["SNOMED", "ICD-10", "ICD-9-CM", "KFA", "CLINICAL-TERM"] },
       { key: "code", label: "Code", type: "text", required: true, maxLength: 30 },
       { key: "display", label: "Display", type: "text", required: true }
     ]
@@ -357,6 +426,7 @@ const ADMIN_TABLES = {
     schema: "encounters",
     fields: [
       { key: "id", label: "ID", type: "text", required: true, maxLength: 30, editReadOnly: true },
+      { key: "satusehat_encounter_id", label: "SATUSEHAT Encounter ID", type: "uuid", readOnly: true },
       { key: "patient_id", label: "Patient", type: "fk", required: true, fkTable: "patients", fkLabel: "nama_lengkap" },
       { key: "kasir_id", label: "Kasir", type: "fk", fkTable: "users", fkLabel: "name", fkFilter: { role: "kasir,suster" } },
       { key: "doctor_id", label: "Doctor", type: "fk", required: true, fkTable: "users", fkLabel: "name", fkFilter: { role: "dokter" } },
@@ -364,7 +434,7 @@ const ADMIN_TABLES = {
       { key: "form_mode", label: "Form Mode", type: "select", options: ["SOAP", "SOAP_WHO"], defaultValue: "SOAP" },
       { key: "status", label: "Status", type: "select", required: true, options: ["Planned", "In Progress", "On Hold", "Discharged", "Completed", "Cancelled", "Discontinued"], defaultValue: "Planned" },
       { key: "encounter_reason_id", label: "Encounter Reason", type: "fk", fkTable: "terminology", fkLabel: "display" },
-      { key: "reason_type", label: "Reason Type", type: "select", options: ["Finding", "Procedure", "Situation", "Event"] },
+      { key: "reason_type", label: "Reason Type", type: "select", options: REASON_CATEGORIES.map((r) => ({ value: r.key, label: r.label })) },
       { key: "subjective", label: "Subjective", type: "textarea" },
       { key: "objective", label: "Objective", type: "textarea" },
       { key: "assessment", label: "Assessment", type: "textarea" },
@@ -373,6 +443,12 @@ const ADMIN_TABLES = {
       { key: "keterangan", label: "Keterangan", type: "textarea" },
       { key: "encounter_referral_id", label: "Referral In", type: "fk", fkTable: "encounter-referrals", fkLabel: "id" },
       { key: "soap_document_id", label: "SOAP Document", type: "fk", fkTable: "documents", fkLabel: "file_name" },
+      { key: "location_id", label: "Location", type: "fk", fkTable: "locations", fkLabel: "name" },
+      { key: "send_to_satusehat", label: "Kirim ke SATUSEHAT", type: "boolean", defaultValue: false },
+      { key: "pregnancy_status", label: "Status Kehamilan (Kunjungan)", type: "boolean" },
+      { key: "satusehat_chief_complaint_id", label: "SATUSEHAT Chief Complaint ID", type: "uuid", readOnly: true },
+      { key: "satusehat_status", label: "SATUSEHAT Status", type: "text", readOnly: true },
+      { key: "satusehat_sent_at", label: "SATUSEHAT Sent At", type: "datetime", readOnly: true },
       { key: "created_at", label: "Created At", type: "datetime", readOnly: true },
       { key: "updated_at", label: "Updated At", type: "datetime", readOnly: true }
     ]
@@ -456,6 +532,9 @@ const ADMIN_TABLES = {
       { key: "tooth_id", label: "Tooth", type: "text", required: true },
       { key: "icd10_id", label: "ICD-10", type: "fk", required: true, fkTable: "terminology", fkLabel: "display" },
       { key: "is_primary", label: "Is Primary", type: "boolean", defaultValue: false },
+      { key: "diagnosis_role", label: "Diagnosis Role", type: "select", options: DIAGNOSIS_ROLES.map((r) => ({ value: r.code, label: `${r.code} - ${r.display}` })) },
+      { key: "satusehat_id", label: "SATUSEHAT ID", type: "uuid", readOnly: true },
+      { key: "satusehat_sent_at", label: "SATUSEHAT Sent At", type: "datetime", readOnly: true },
       { key: "created_at", label: "Created At", type: "datetime", readOnly: true }
     ]
   },
@@ -466,6 +545,11 @@ const ADMIN_TABLES = {
       { key: "id", label: "ID", type: "uuid", readOnly: true, autoGenerate: true },
       { key: "tooth_id", label: "Tooth", type: "text", required: true },
       { key: "icd9cm_id", label: "ICD-9-CM", type: "fk", required: true, fkTable: "terminology", fkLabel: "display" },
+      { key: "status", label: "Status", type: "select", options: ["preparation", "in-progress", "completed", "not-done", "entered-in-error"], defaultValue: "completed" },
+      { key: "performed_at", label: "Performed At", type: "datetime" },
+      { key: "performed_by", label: "Performed By", type: "fk", fkTable: "users", fkLabel: "name" },
+      { key: "satusehat_id", label: "SATUSEHAT ID", type: "uuid", readOnly: true },
+      { key: "satusehat_sent_at", label: "SATUSEHAT Sent At", type: "datetime", readOnly: true },
       { key: "created_at", label: "Created At", type: "datetime", readOnly: true }
     ]
   },
@@ -479,7 +563,11 @@ const ADMIN_TABLES = {
       { key: "dosage_form", label: "Dosage Form", type: "text" },
       { key: "dosage", label: "Dosage", type: "text" },
       { key: "quantity", label: "Quantity", type: "number" },
+      { key: "quantity_unit", label: "Quantity Unit", type: "text", maxLength: 10, placeholder: "TAB, CAP, ..." },
       { key: "instruction", label: "Instruction", type: "textarea" },
+      { key: "satusehat_medication_id", label: "SATUSEHAT Medication ID", type: "uuid", readOnly: true },
+      { key: "satusehat_id", label: "SATUSEHAT Request ID", type: "uuid", readOnly: true },
+      { key: "satusehat_sent_at", label: "SATUSEHAT Sent At", type: "datetime", readOnly: true },
       { key: "created_at", label: "Created At", type: "datetime", readOnly: true }
     ]
   },
@@ -489,9 +577,16 @@ const ADMIN_TABLES = {
     fields: [
       { key: "id", label: "ID", type: "uuid", readOnly: true, autoGenerate: true },
       { key: "encounter_id", label: "Encounter", type: "fk", required: true, fkTable: "encounters", fkLabel: "id" },
+      { key: "follow_up_type", label: "Follow-Up Type", type: "select", options: ["control", "referral", "admission"], defaultValue: "control" },
+      { key: "target_doctor_id", label: "Target Doctor", type: "fk", fkTable: "users", fkLabel: "name", fkFilter: { role: "dokter" } },
       { key: "doctor_code", label: "Doctor Code", type: "text", required: true, maxLength: 10 },
       { key: "referral_date", label: "Referral Date", type: "date", required: true },
+      { key: "occurrence_date", label: "Occurrence Date", type: "date" },
+      { key: "status", label: "Status", type: "select", options: ["active", "completed", "revoked"], defaultValue: "active" },
+      { key: "patient_instruction", label: "Patient Instruction", type: "textarea" },
       { key: "note", label: "Note", type: "textarea" },
+      { key: "satusehat_id", label: "SATUSEHAT ID", type: "uuid", readOnly: true },
+      { key: "satusehat_sent_at", label: "SATUSEHAT Sent At", type: "datetime", readOnly: true },
       { key: "created_at", label: "Created At", type: "datetime", readOnly: true }
     ]
   },
@@ -555,6 +650,17 @@ const ADMIN_TABLES = {
       { key: "cashier_id", label: "Cashier", type: "fk", required: true, fkTable: "users", fkLabel: "name", fkFilter: { role: "kasir,suster" } },
       { key: "paid_at", label: "Paid At", type: "datetime" },
       { key: "created_at", label: "Created At", type: "datetime", readOnly: true }
+    ]
+  },
+  "locations": {
+    label: "Locations",
+    schema: "locations",
+    fields: [
+      { key: "id", label: "ID (SATUSEHAT Location ID)", type: "uuid", editReadOnly: true, placeholder: "UUID SATUSEHAT (kosongkan untuk auto)" },
+      { key: "code", label: "Code", type: "text", required: true, maxLength: 50, placeholder: "e.g. R-J" },
+      { key: "name", label: "Name", type: "text", required: true, placeholder: "e.g. Ruang J" },
+      { key: "created_at", label: "Created At", type: "datetime", readOnly: true },
+      { key: "updated_at", label: "Updated At", type: "datetime", readOnly: true }
     ]
   }
 };
@@ -1774,13 +1880,16 @@ export {
   ADMIN_TABLES as A,
   BAHAN_PROTESA as B,
   COUNTRY_CALLING_CODES as C,
+  DIAGNOSIS_ROLES as D,
   ENCOUNTER_STATUSES as E,
+  FOLLOW_UP_CODES as F,
   KEADAAN as K,
   PROTESA as P,
   QUEUE_COLUMNS as Q,
   RESTORASI as R,
-  BAHAN_RESTORASI as a,
-  ALLERGY_REACTIONS as b,
-  BLOOD_TYPES as c,
-  PAYMENT_TYPES as d
+  ALLERGY_REACTIONS as a,
+  ALLERGY_CATEGORIES as b,
+  BAHAN_RESTORASI as c,
+  BLOOD_TYPES as d,
+  PAYMENT_TYPES as e
 };

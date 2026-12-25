@@ -29,8 +29,8 @@ export function validateBloodPressure(bp) {
 export function validatePatientForm(data) {
 	const errors = {};
 
-	if (data.nik && data.nik.trim()) {
-		if (!validateNIK(data.nik.trim())) errors.nik = 'NIK harus 16 digit';
+	if (data.nik && data.nik.trim() && !validateNIK(data.nik.trim())) {
+		errors.nik = 'NIK harus 16 digit';
 	}
 
 	const namaErr = validateRequired(data.nama_lengkap, 'Nama Lengkap');

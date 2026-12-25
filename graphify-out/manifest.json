@@ -40,8 +40,8 @@
     "semantic_hash": "595ba3e38df61c58ccb3854c19e80f1c"
   },
   "drizzle/migrations/meta/_journal.json": {
-    "mtime": 1787065261.2366157,
-    "ast_hash": "5a6a491fcbe6aed8f0958c28e3859c10",
+    "mtime": 1798195959.813835,
+    "ast_hash": "1499cdf3c1fb521444ee2e78f1017b11",
     "semantic_hash": ""
   },
   "hashing.js": {
@@ -70,9 +70,9 @@
     "semantic_hash": "d2ce7dd7e9db70fbef83c105f513dda3"
   },
   "src/hooks.server.js": {
-    "mtime": 1785600457.6826346,
-    "ast_hash": "810d994204c661961c6742fd169f1585",
-    "semantic_hash": "810d994204c661961c6742fd169f1585"
+    "mtime": 1797757074.535609,
+    "ast_hash": "9423c0b74b4b3325372b6485ec15ccde",
+    "semantic_hash": ""
   },
   "src/lib/api/geonames.js": {
     "mtime": 1775039655.9019876,
@@ -140,9 +140,9 @@
     "semantic_hash": "cfff835c70b1b8d3af1ba52f27590c52"
   },
   "src/lib/components/Odontogram/ToothDetailPanel.svelte": {
-    "mtime": 1775994345.575094,
-    "ast_hash": "c18ce98f2ea2c1d8da8dea745dc6145f",
-    "semantic_hash": "c18ce98f2ea2c1d8da8dea745dc6145f"
+    "mtime": 1797757678.9693267,
+    "ast_hash": "0e3545ef8f0ccbe68080d33d3daee2c3",
+    "semantic_hash": ""
   },
   "src/lib/components/Odontogram/ToothDiagram.svelte": {
     "mtime": 1776673104.0632682,
@@ -205,13 +205,13 @@
     "semantic_hash": "d5787d599e588ff5612b7a6e04ab0bc3"
   },
   "src/lib/server/auth.js": {
-    "mtime": 1785772523.81485,
-    "ast_hash": "9c2e8933feea22b9eb40c427cf58e2cd",
-    "semantic_hash": "9c2e8933feea22b9eb40c427cf58e2cd"
+    "mtime": 1797757074.1960807,
+    "ast_hash": "a3a8ab49def199625a4ab1e43cb305ed",
+    "semantic_hash": ""
   },
   "src/lib/server/cron.js": {
-    "mtime": 1787899269.9549463,
-    "ast_hash": "cc5fb9edf51956ee7ae6e5da72886a47",
+    "mtime": 1797757085.7163253,
+    "ast_hash": "b0355851c334cb7fe689a9d25c5d7a7f",
     "semantic_hash": ""
   },
   "src/lib/server/csv.js": {
@@ -225,8 +225,8 @@
     "semantic_hash": "f47e27405cf2134644cc72722fac9167"
   },
   "src/lib/server/db/schema.js": {
-    "mtime": 1787062489.7208438,
-    "ast_hash": "c5e31a672d30a6f29464974565a4199d",
+    "mtime": 1798195395.8860402,
+    "ast_hash": "58c8921feb440d1d840e08f2ddc80fd7",
     "semantic_hash": ""
   },
   "src/lib/server/pdf.js": {
@@ -260,9 +260,9 @@
     "semantic_hash": "7aedac853d1ae7c2bb87e85492e5e354"
   },
   "src/lib/server/satusehat.js": {
-    "mtime": 1775143882.6163492,
-    "ast_hash": "4cfe2b9af0d15a7b7c9e13119989d6c3",
-    "semantic_hash": "4cfe2b9af0d15a7b7c9e13119989d6c3"
+    "mtime": 1798201707.604793,
+    "ast_hash": "4b6f7b0e50cf159e58c6402d5beb6300",
+    "semantic_hash": ""
   },
   "src/lib/server/snowstorm.js": {
     "mtime": 1779975707.4125457,
@@ -310,8 +310,8 @@
     "semantic_hash": "ed1969c5f7a3969fd76f7b0ee9ae96d7"
   },
   "src/lib/utils/constants.js": {
-    "mtime": 1787064439.8200805,
-    "ast_hash": "f1a14ba3fc80d7928615d55be2951bc6",
+    "mtime": 1798189781.0483613,
+    "ast_hash": "3a2c3b9ec69a5d69c6ed34e756ac9953",
     "semantic_hash": ""
   },
   "src/lib/utils/formatters.js": {
@@ -320,9 +320,9 @@
     "semantic_hash": "e1e541bde47d818118603e9b92f6af31"
   },
   "src/lib/utils/validators.js": {
-    "mtime": 1785956933.0529778,
-    "ast_hash": "70b1502368fe39ffb45996caaf360dab",
-    "semantic_hash": "70b1502368fe39ffb45996caaf360dab"
+    "mtime": 1797149074.6297946,
+    "ast_hash": "42d06cc3a51c41411884403b29267b9e",
+    "semantic_hash": ""
   },
   "src/routes/+layout.svelte": {
     "mtime": 1775024699.558973,
@@ -335,8 +335,8 @@
     "semantic_hash": "83d1bbb80209c4922ed7986019ecca2c"
   },
   "src/routes/admin/+layout.svelte": {
-    "mtime": 1795847398.23813,
-    "ast_hash": "ac9f445e4775b4669a9d4526f8479ec5",
+    "mtime": 1796906568.0197577,
+    "ast_hash": "084d97b4acf8d260bfb249ea8488ef77",
     "semantic_hash": ""
   },
   "src/routes/admin/+page.svelte": {
@@ -355,8 +355,8 @@
     "semantic_hash": "63743d22e299aeb36edc75ca5f41cee7"
   },
   "src/routes/api/admin/[table]/+server.js": {
-    "mtime": 1795847399.1108418,
-    "ast_hash": "bb1d2293289df98e3ade03affccee5dd",
+    "mtime": 1796906614.1181536,
+    "ast_hash": "5a3dfb19dc3f5cb859724b3d4c16f9e0",
     "semantic_hash": ""
   },
   "src/routes/api/admin/dashboard/+server.js": {
@@ -385,9 +385,9 @@
     "semantic_hash": "7b790fa36d070ae90ee389e628efe76e"
   },
   "src/routes/api/auth/login/+server.js": {
-    "mtime": 1785600432.8956597,
-    "ast_hash": "7b850bcfe2d8524631b277be259e3332",
-    "semantic_hash": "7b850bcfe2d8524631b277be259e3332"
+    "mtime": 1797757074.3237624,
+    "ast_hash": "41286291132981ef566ac4a8e73d4ff8",
+    "semantic_hash": ""
   },
   "src/routes/api/auth/logout/+server.js": {
     "mtime": 1785600447.008196,
@@ -405,9 +405,9 @@
     "semantic_hash": "b930fd07ddbe52f013f91ef88bd3662c"
   },
   "src/routes/api/auth/refresh/+server.js": {
-    "mtime": 1785600438.2661679,
-    "ast_hash": "3c940a430373a8f0d7e227d745d15065",
-    "semantic_hash": "3c940a430373a8f0d7e227d745d15065"
+    "mtime": 1797757074.4353497,
+    "ast_hash": "a3dff271b9442e385b0e0fe86fc38d8a",
+    "semantic_hash": ""
   },
   "src/routes/api/auth/shifts/+server.js": {
     "mtime": 1787814107.1850343,
@@ -480,13 +480,13 @@
     "semantic_hash": "079179adc5eca0dba45a8db7e254d7d3"
   },
   "src/routes/api/encounters/+server.js": {
-    "mtime": 1787063922.1048453,
-    "ast_hash": "ec492f5c95a5c06cfe30bbf7fee04247",
+    "mtime": 1797133446.787422,
+    "ast_hash": "583272dd79f3901d90d2f3d765b62dca",
     "semantic_hash": ""
   },
   "src/routes/api/encounters/[id]/+server.js": {
-    "mtime": 1796136531.795314,
-    "ast_hash": "c732923f3e68879f26bc3679a92a9caf",
+    "mtime": 1798202366.6442432,
+    "ast_hash": "092fece8811ea4e49a1c687a52e27574",
     "semantic_hash": ""
   },
   "src/routes/api/encounters/[id]/pdf/+server.js": {
@@ -505,19 +505,19 @@
     "semantic_hash": "8554d4318d3787b7a5556e06fb31544e"
   },
   "src/routes/api/patients/+server.js": {
-    "mtime": 1786385759.3288875,
-    "ast_hash": "dd1204fe292a3a68995dff1553885e73",
-    "semantic_hash": "dd1204fe292a3a68995dff1553885e73"
+    "mtime": 1797149075.2720423,
+    "ast_hash": "f9c196933c8c7112b6562bb289857e53",
+    "semantic_hash": ""
   },
   "src/routes/api/patients/[id]/+server.js": {
-    "mtime": 1785959280.7573545,
-    "ast_hash": "5cd55c9a7df735efa76d44fee28f2ce5",
-    "semantic_hash": "5cd55c9a7df735efa76d44fee28f2ce5"
+    "mtime": 1797149075.868199,
+    "ast_hash": "f4f5db0ab4a8744d5e1f17e73a1246e3",
+    "semantic_hash": ""
   },
   "src/routes/api/patients/[id]/medical-background/+server.js": {
-    "mtime": 1775202439.811898,
-    "ast_hash": "bce1ad81ce4a00840c92fd0262a6a599",
-    "semantic_hash": "bce1ad81ce4a00840c92fd0262a6a599"
+    "mtime": 1796475303.0177617,
+    "ast_hash": "12a1ea37cb5f593e95b6f78554a4c67a",
+    "semantic_hash": ""
   },
   "src/routes/api/patients/[id]/pdf/+server.js": {
     "mtime": 1776355124.1438975,
@@ -585,8 +585,8 @@
     "semantic_hash": ""
   },
   "src/routes/dokter/[encounterId]/+page.svelte": {
-    "mtime": 1787813560.2486906,
-    "ast_hash": "92d0101982a7af683d147f802ca24cf2",
+    "mtime": 1798202366.691014,
+    "ast_hash": "f993220fdf0c56321a544aef0b7b0466",
     "semantic_hash": ""
   },
   "src/routes/dokter/analytics/+page.svelte": {
@@ -620,19 +620,19 @@
     "semantic_hash": ""
   },
   "src/routes/kasir/edit-patient/+page.svelte": {
-    "mtime": 1785956960.2806532,
-    "ast_hash": "f438979005c9dfab716fd3cac907308a",
-    "semantic_hash": "f438979005c9dfab716fd3cac907308a"
+    "mtime": 1797149090.8626018,
+    "ast_hash": "890e44cdc119411ae1bd615ab1af3b94",
+    "semantic_hash": ""
   },
   "src/routes/kasir/existing-patient/+page.svelte": {
-    "mtime": 1776503528.5047326,
-    "ast_hash": "3ebf9de668d7ac3d8f9c81902065d2c9",
-    "semantic_hash": "3ebf9de668d7ac3d8f9c81902065d2c9"
+    "mtime": 1798196308.64574,
+    "ast_hash": "afc0c15152face5d0d7c6d25d8835e3f",
+    "semantic_hash": ""
   },
   "src/routes/kasir/new-patient/+page.svelte": {
-    "mtime": 1785956947.520508,
-    "ast_hash": "c6ee047a941bd0e0c018d342916c555a",
-    "semantic_hash": "c6ee047a941bd0e0c018d342916c555a"
+    "mtime": 1798196605.8748622,
+    "ast_hash": "9aeaf93e065155ed650a560042ea6cb4",
+    "semantic_hash": ""
   },
   "src/routes/kasir/patients/+page.svelte": {
     "mtime": 1780081553.1818933,
@@ -670,13 +670,13 @@
     "semantic_hash": ""
   },
   "src/routes/suster/edit-patient/+page.svelte": {
-    "mtime": 1787844286.6634376,
-    "ast_hash": "6ceb24b88997a5ad6accd60d33d46a93",
+    "mtime": 1797149091.5144782,
+    "ast_hash": "ea34cdd63b37812008942338cb488fbd",
     "semantic_hash": ""
   },
   "src/routes/suster/history/+page.svelte": {
-    "mtime": 1796136526.866529,
-    "ast_hash": "e8075eb4f423fee8c15b72dd1c2afc6b",
+    "mtime": 1796136598.0302982,
+    "ast_hash": "c8c0c30747578919051e2236e5b8a9ec",
     "semantic_hash": ""
   },
   "src/routes/suster/patients/+page.svelte": {
@@ -855,8 +855,8 @@
     "semantic_hash": ""
   },
   "src/routes/suster/[encounterId]/+page.svelte": {
-    "mtime": 1787844873.9637904,
-    "ast_hash": "d85e296c49a768795eb6c846efd84615",
+    "mtime": 1798202366.7310667,
+    "ast_hash": "0d365bfe253e99d31f6f4c675a096682",
     "semantic_hash": ""
   },
   "src/routes/suster/patient/[patientId]/+page.svelte": {
@@ -887,6 +887,106 @@
   "uploads/8dc2a6ea-8647-4eaa-8a34-cb593295911f.png": {
     "mtime": 1794626829.502318,
     "ast_hash": "e98aefd03d9a044aaf08eccba3fda2e9",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/0005_cloudy_owl.sql": {
+    "mtime": 1796488254.8082654,
+    "ast_hash": "d75d3234257cb6dfcd02f186b88d88a6",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/meta/0005_snapshot.json": {
+    "mtime": 1796488254.8082654,
+    "ast_hash": "05493025226b8d6227eff39a83f0eb6c",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/0006_mixed_squadron_sinister.sql": {
+    "mtime": 1796644902.746043,
+    "ast_hash": "4fdf615090f51d8a7c8efe58d18ff256",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/meta/0006_snapshot.json": {
+    "mtime": 1796644902.7369442,
+    "ast_hash": "1c0b5fb7fca19fec9d96ef7434a26809",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/0007_loose_nicolaos.sql": {
+    "mtime": 1796995341.5989468,
+    "ast_hash": "3595bc5c84e84d811e06b3ca23c0e6ea",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/meta/0007_snapshot.json": {
+    "mtime": 1796995341.5989468,
+    "ast_hash": "5c232bfdbf13a310cf08e82b7bf6ab2f",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/0008_slim_warstar.sql": {
+    "mtime": 1797078586.9989102,
+    "ast_hash": "2f57d0c6723c650d1b33be97ad4549fd",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/meta/0008_snapshot.json": {
+    "mtime": 1797078586.9969034,
+    "ast_hash": "ea3e9efc037396c6bb65e3e208ea6382",
+    "semantic_hash": ""
+  },
+  "src/lib/server/satusehatDentalCodes.js": {
+    "mtime": 1797098169.4603608,
+    "ast_hash": "a44efdbb163dd2159fd71804fc7403f6",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/0009_patient_ihs_lookup.sql": {
+    "mtime": 1797133333.016363,
+    "ast_hash": "ea9afae162ba94899607767bcf6951a9",
+    "semantic_hash": ""
+  },
+  "backup_before_fix.sql": {
+    "mtime": 1797148368.0,
+    "ast_hash": "03fc9acd6a45783bc7f0ade230241eb7",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/0010_noisy_enchantress.sql": {
+    "mtime": 1797148484.6506321,
+    "ast_hash": "7ba88cc27eeec0430811430a0b49bc33",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/meta/0010_snapshot.json": {
+    "mtime": 1797133818.0154877,
+    "ast_hash": "3651a533258a38512e3651372b777bae",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/0011_empty_the_captain.sql": {
+    "mtime": 1797423210.1062436,
+    "ast_hash": "010aba9174bca2706013ed9d7ed74c8d",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/meta/0011_snapshot.json": {
+    "mtime": 1797423210.1062436,
+    "ast_hash": "faa0c4b4b5efeb00c51c7105c5fe4b57",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/0012_solid_killer_shrike.sql": {
+    "mtime": 1797681627.7503855,
+    "ast_hash": "5c9568b814ac2b9e201749fd3316e52e",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/meta/0012_snapshot.json": {
+    "mtime": 1797681627.7491941,
+    "ast_hash": "9e06a572e9c36fde1fae308d2341404a",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/0013_familiar_newton_destine.sql": {
+    "mtime": 1798195959.813835,
+    "ast_hash": "8e78c6279a890f31a0ab4e48203a8842",
+    "semantic_hash": ""
+  },
+  "drizzle/migrations/meta/0013_snapshot.json": {
+    "mtime": 1798195959.813835,
+    "ast_hash": "9e4efb4bcd568bc741afde9028b6d38b",
+    "semantic_hash": ""
+  },
+  "src/routes/api/locations/+server.js": {
+    "mtime": 1798196285.9594066,
+    "ast_hash": "2752f121110cb266701174d54288b249",
     "semantic_hash": ""
   }
 }

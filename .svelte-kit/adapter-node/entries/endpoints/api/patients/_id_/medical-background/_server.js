@@ -6,6 +6,7 @@ async function GET({ params }) {
   try {
     const allergies = await db.select({
       id: patientAllergy.id,
+      category: patientAllergy.category,
       reaction: patientAllergy.reaction,
       reaction_display: patientAllergy.reaction_display,
       substance: terminologyMaster.display

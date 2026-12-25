@@ -3,6 +3,7 @@ import { encounters, statusHistory } from '$lib/server/db/schema.js';
 import { eq, and, lt, inArray, sql } from 'drizzle-orm';
 import { cleanupExpiredRefreshTokens } from '$lib/server/auth.js';
 import { emitQueueEvent } from '$lib/server/realtime/realtimeService.js';
+import { refreshSatusehatToken } from '$lib/server/satusehat.js';
 
 // End-of-day cleanup:
 // - Planned (no doctor interaction) → Cancelled
@@ -92,3 +93,19 @@ if (process.env.ENABLE_CRON === 'true') {
 
 	console.log('[CRON] End-of-day cron enabled');
 }
+
+// Refresh SATUSEHAT OAuth2 token every hour
+const SATUSEHAT_REFRESH_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+async function runSatusehatTokenRefresh() {
+	try {
+		const token = await refreshSatusehatToken();
+		if (token) {
+			console.log('[CRON] SATUSEHAT access token refreshed');
+		}
+	} catch (err) {
+		console.error('[CRON] SATUSEHAT token refresh failed:', err);
+	}
+}
+
+setInterval(runSatusehatTokenRefresh, SATUSEHAT_REFRESH_INTERVAL_MS);
+runSatusehatTokenRefresh();

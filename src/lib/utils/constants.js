@@ -88,6 +88,34 @@ export const ALLERGY_REACTIONS = [
 	{ code: '768962006', display: 'Lyell syndrome' }
 ];
 
+// Allergy intolerance categories (FHIR R4 http://hl7.org/fhir/allergy-intolerance-category)
+export const ALLERGY_CATEGORIES = [
+	{
+		code: 'food',
+		system: 'http://hl7.org/fhir/allergy-intolerance-category',
+		display: 'Food',
+		definition: 'Any substance consumed to provide nutritional support for the body.'
+	},
+	{
+		code: 'medication',
+		system: 'http://hl7.org/fhir/allergy-intolerance-category',
+		display: 'Medication',
+		definition: 'Substances administered to achieve a physiological effect.'
+	},
+	{
+		code: 'environment',
+		system: 'http://hl7.org/fhir/allergy-intolerance-category',
+		display: 'Environment',
+		definition: 'Any substances that are encountered in the environment, including any substance not already classified as food, medication, or biologic.'
+	},
+	{
+		code: 'biologic',
+		system: 'http://hl7.org/fhir/allergy-intolerance-category',
+		display: 'Biologic',
+		definition: 'A preparation that is synthesized from living organisms or their products, especially a human or animal protein, such as a hormone or antitoxin, that is used as a diagnostic, preventive, or therapeutic agent. Examples of biologic medications include: vaccines; allergenic extracts, which are used for both diagnosis and treatment (for example, allergy shots); gene therapies; cellular therapies. There are other biologic products, such as tissues, which are not typically associated with allergies.'
+	}
+];
+
 // Tooth numbers for odontogram
 export const PERMANENT_TEETH = {
 	upper_right: ['18', '17', '16', '15', '14', '13', '12', '11'],
@@ -127,10 +155,10 @@ export const KEADAAN = [
 	{ key: 'nvt', label: "Gigi Non-Vital" },
 	{ key: 'rrx', label: "Sisa Akar" },
 	{ key: 'mis', label: "Gigi Hilang" },
-	{ key: 'Pre', label: "tooth present" },
-	{ key: 'non', label: "no information" },
+	{ key: 'prs', label: "tooth present" },
+	{ key: 'nin', label: "no information" },
 	{ key: 'eru', label: "erupting" },
-	{ key: 'rrx', label: "Retained root" },
+	{ key: 'rrx_en', label: "Retained root" },
 	{ key: 'ppx', label: "Parapulpal pin" },
 	{ key: 'rex', label: "Resorption" },
 	{ key: 'dex', label: "Denticle" },
@@ -161,7 +189,7 @@ export const BAHAN_RESTORASI = [
 	{ key: 'gif', label: "GIC/ Silika" },
 	{ key: 'cof', label: "Composite filling" },
 	{ key: 'fis', label: "Fissure Sealant" },
-	{ key: 'gif', label: "glass ionomer filling" },
+	{ key: 'gif_fill', label: "glass ionomer filling" },
 	{ key: 'cef', label: "ceramic filling" },
 	{ key: 'tcf', label: "tooth coloured filling" },
 	{ key: 'uif', label: "unidentified filing" },
@@ -229,6 +257,506 @@ export const REASON_CATEGORIES = [
 	{ key: 'event', label: 'Event', snomedCode: '272379006' }
 ];
 
+// FHIR R4 Diagnosis Roles (http://terminology.hl7.org/CodeSystem/diagnosis-role)
+export const DIAGNOSIS_ROLES = [
+	{ code: 'CC', display: 'Chief complaint', system: 'http://terminology.hl7.org/CodeSystem/diagnosis-role' },
+	{ code: 'AD', display: 'Admission diagnosis', system: 'http://terminology.hl7.org/CodeSystem/diagnosis-role' },
+	{ code: 'DD', display: 'Discharge diagnosis', system: 'http://terminology.hl7.org/CodeSystem/diagnosis-role' },
+	{ code: 'CM', display: 'Comorbidity diagnosis', system: 'http://terminology.hl7.org/CodeSystem/diagnosis-role' },
+	{ code: 'pre-op', display: 'pre-op diagnosis', system: 'http://terminology.hl7.org/CodeSystem/diagnosis-role' },
+	{ code: 'post-op', display: 'post-op diagnosis', system: 'http://terminology.hl7.org/CodeSystem/diagnosis-role' },
+	{ code: 'billing', display: 'Billing', system: 'http://terminology.hl7.org/CodeSystem/diagnosis-role' }
+];
+
+// SATUSEHAT Patient Education Procedures (Requirement 9)
+export const EDUCATION_CODES = [
+	{
+		key: 'disease',
+		system: 'http://snomed.info/sct',
+		code: '84635008',
+		display: 'Disease process or condition education',
+		label: 'Disease process, diagnosis and care plan',
+		title: 'Proses Penyakit, Diagnosis & Rencana Perawatan',
+		description: 'Penjelasan kondisi gigi/mulut, hasil diagnosis, serta rencana perawatan.',
+		icon: 'medical_information',
+	},
+	{
+		key: 'risk',
+		system: 'http://snomed.info/sct',
+		code: '304532001',
+		display: 'Treatment failure risk education',
+		label: 'Risk of the procedure',
+		title: 'Risiko Tindakan',
+		description: 'Informasi mengenai kemungkinan risiko yang dapat terjadi selama atau setelah tindakan.',
+		icon: 'warning',
+	},
+	{
+		key: 'complication',
+		system: 'http://snomed.info/sct',
+		code: '706986008',
+		display: 'Education about complication of treatment',
+		label: 'Complications',
+		title: 'Kemungkinan Komplikasi',
+		description: 'Penjelasan komplikasi yang mungkin timbul dan tanda yang perlu diwaspadai.',
+		icon: 'health_and_safety',
+	},
+	{
+		key: 'prognosis',
+		system: 'http://snomed.info/sct',
+		code: 'ED000001',
+		display: 'Edukasi Prognosis',
+		label: 'Prognosis',
+		title: 'Prognosis (Perkiraan Pemulihan)',
+		description: 'Gambaran harapan kesembuhan dan hasil jangka panjang dari perawatan.',
+		icon: 'trending_up',
+	},
+	{
+		key: 'alternative',
+		system: 'http://snomed.info/sct',
+		code: 'ED000002',
+		display: 'Edukasi terkait Alternatif Tindakan dan Resikonya',
+		label: 'Alternatives and their risks',
+		title: 'Alternatif Tindakan & Risikonya',
+		description: 'Pilihan opsi perawatan lain yang tersedia beserta kelebihan dan risikonya.',
+		icon: 'alt_route',
+	}
+];
+
+// SATUSEHAT ServiceRequest Follow-Up Codes (Requirements 12 & 13)
+export const FOLLOW_UP_CODES = {
+	control: { system: 'http://snomed.info/sct', code: '185389009', display: 'Follow-up visit' }
+};
+
+// HL7 v3-orderableDrugForm (http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm)
+export const ORDERABLE_DRUG_FORM_SYSTEM = 'http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm';
+
+export const ORDERABLE_DRUG_FORM_CODES = [
+	// Common clinical & dental forms first
+	{ code: 'TAB', display: 'Tablet' },
+	{ code: 'CAPLET', display: 'Caplet' },
+	{ code: 'CAP', display: 'Capsule' },
+	{ code: 'SYRUP', display: 'Syrup' },
+	{ code: 'RINSE', display: 'Mouthwash/Rinse' },
+	{ code: 'DROP', display: 'Drops' },
+	{ code: 'ORDROP', display: 'Oral Drops' },
+	{ code: 'OPDROP', display: 'Ophthalmic Drops' },
+	{ code: 'OTDROP', display: 'Otic Drops' },
+	{ code: 'NDROP', display: 'Nasal Drops' },
+	{ code: 'SOL', display: 'Solution' },
+	{ code: 'ORALSOL', display: 'Oral Solution' },
+	{ code: 'TOPSOL', display: 'Topical Solution' },
+	{ code: 'IVSOL', display: 'Intravenous Solution' },
+	{ code: 'SUSP', display: 'Suspension' },
+	{ code: 'ORSUSP', display: 'Oral Suspension' },
+	{ code: 'OINT', display: 'Ointment' },
+	{ code: 'TOPOINT', display: 'Topical Ointment' },
+	{ code: 'OPOINT', display: 'Ophthalmic Ointment' },
+	{ code: 'CRM', display: 'Cream' },
+	{ code: 'TOPCRM', display: 'Topical Cream' },
+	{ code: 'ORCRM', display: 'Oral Cream' },
+	{ code: 'GEL', display: 'Gel' },
+	{ code: 'TOPGEL', display: 'Topical Gel' },
+	{ code: 'PASTE', display: 'Paste' },
+	{ code: 'TPASTE', display: 'Toothpaste' },
+	{ code: 'POWD', display: 'Powder' },
+	{ code: 'TOPPWD', display: 'Topical Powder' },
+	{ code: 'GRAN', display: 'Granules' },
+	{ code: 'SUPP', display: 'Suppository' },
+	{ code: 'SPRY', display: 'Sprays' },
+	{ code: 'NASSPRY', display: 'Nasal Spray' },
+	{ code: 'DERMSPRY', display: 'Dermal Spray' },
+	{ code: 'INHL', display: 'Inhalant' },
+	{ code: 'INHLSOL', display: 'Inhalant Solution' },
+	{ code: 'INHLPWD', display: 'Inhalant Powder' },
+	{ code: 'TPATCH', display: 'Transdermal Patch' },
+	{ code: 'ORTROCHE', display: 'Lozenge/Oral Troche' },
+	{ code: 'CHEWTAB', display: 'Chewable Tablet' },
+	{ code: 'DISINTAB', display: 'Disintegrating Tablet' },
+	{ code: 'SLTAB', display: 'Sublingual Tablet' },
+	{ code: 'BUCTAB', display: 'Buccal Tablet' },
+	{ code: 'ECTAB', display: 'Enteric Coated Tablet' },
+	{ code: 'ERTAB', display: 'Extended Release Tablet' },
+	{ code: 'DRTAB', display: 'Delayed Release Tablet' },
+	{ code: 'ORCAP', display: 'Oral Capsule' },
+	{ code: 'ENTCAP', display: 'Enteric Coated Capsule' },
+	{ code: 'ERCAP', display: 'Extended Release Capsule' },
+	{ code: 'ELIXIR', display: 'Elixir' },
+	{ code: 'LTN', display: 'Lotion' },
+	{ code: 'SHMP', display: 'Shampoo' },
+	{ code: 'LIQSOAP', display: 'Medicated Liquid Soap' },
+	{ code: 'OIL', display: 'Oil' },
+	{ code: 'SWAB', display: 'Swab' },
+	{ code: 'MEDSWAB', display: 'Medicated swab' },
+	{ code: 'SCOOP', display: 'Scoops' },
+	{ code: 'APPFUL', display: 'Applicatorful' },
+	// Remaining active codes in HL7 v3-orderableDrugForm
+	{ code: 'PUFF', display: 'Puff' },
+	{ code: 'GASINHL', display: 'Gas for Inhalation' },
+	{ code: 'AER', display: 'Aerosol' },
+	{ code: 'BAINHL', display: 'Breath Activated Inhaler' },
+	{ code: 'MDINHL', display: 'Metered Dose Inhaler' },
+	{ code: 'FOAM', display: 'Foam' },
+	{ code: 'FOAMAPL', display: 'Foam with Applicator' },
+	{ code: 'RECFORM', display: 'Rectal foam' },
+	{ code: 'VAGFOAM', display: 'Vaginal foam' },
+	{ code: 'VAGFOAMAPL', display: 'Vaginal foam with applicator' },
+	{ code: 'RECSPRY', display: 'Rectal Spray' },
+	{ code: 'VAGSPRY', display: 'Vaginal Spray' },
+	{ code: 'BAINHLPWD', display: 'Breath Activated Powder Inhaler' },
+	{ code: 'MDINHLPWD', display: 'Metered Dose Powder Inhaler' },
+	{ code: 'NASINHL', display: 'Nasal Inhalant' },
+	{ code: 'ORINHL', display: 'Oral Inhalant' },
+	{ code: 'PWDSPRY', display: 'Powder Spray' },
+	{ code: 'SPRYADAPT', display: 'Spray with Adaptor' },
+	{ code: 'LIQCLN', display: 'Liquid Cleanser' },
+	{ code: 'TOPOIL', display: 'Topical Oil' },
+	{ code: 'IPSOL', display: 'Intraperitoneal Solution' },
+	{ code: 'IRSOL', display: 'Irrigation Solution' },
+	{ code: 'DOUCHE', display: 'Douche' },
+	{ code: 'ENEMA', display: 'Enema' },
+	{ code: 'OPIRSOL', display: 'Ophthalmic Irrigation Solution' },
+	{ code: 'RECSOL', display: 'Rectal Solution' },
+	{ code: 'LIN', display: 'Liniment' },
+	{ code: 'MUCTOPSOL', display: 'Mucous Membrane Topical Solution' },
+	{ code: 'TINC', display: 'Tincture' },
+	{ code: 'NASCRM', display: 'Nasal Cream' },
+	{ code: 'OPCRM', display: 'Ophthalmic Cream' },
+	{ code: 'OTCRM', display: 'Otic Cream' },
+	{ code: 'RECCRM', display: 'Rectal Cream' },
+	{ code: 'VAGCRM', display: 'Vaginal Cream' },
+	{ code: 'VAGCRMAPL', display: 'Vaginal Cream with Applicator' },
+	{ code: 'TOPLTN', display: 'Topical Lotion' },
+	{ code: 'NASOINT', display: 'Nasal Ointment' },
+	{ code: 'OINTAPL', display: 'Ointment with Applicator' },
+	{ code: 'OTOINT', display: 'Otic Ointment' },
+	{ code: 'RECOINT', display: 'Rectal Ointment' },
+	{ code: 'VAGOINT', display: 'Vaginal Ointment' },
+	{ code: 'VAGOINTAPL', display: 'Vaginal Ointment with Applicator' },
+	{ code: 'GELAPL', display: 'Gel with Applicator' },
+	{ code: 'NASGEL', display: 'Nasal Gel' },
+	{ code: 'OPGEL', display: 'Ophthalmic Gel' },
+	{ code: 'OTGEL', display: 'Otic Gel' },
+	{ code: 'URETHGEL', display: 'Urethral Gel' },
+	{ code: 'VAGGEL', display: 'Vaginal Gel' },
+	{ code: 'VGELAPL', display: 'Vaginal Gel with Applicator' },
+	{ code: 'PUD', display: 'Pudding' },
+	{ code: 'ITSUSP', display: 'Intrathecal Suspension' },
+	{ code: 'OPSUSP', display: 'Ophthalmic Suspension' },
+	{ code: 'ERSUSP', display: 'Extended-Release Suspension' },
+	{ code: 'ERSUSP12', display: '12 Hour Extended-Release Suspension' },
+	{ code: 'ERSUSP24', display: '24 Hour Extended Release Suspension' },
+	{ code: 'OTSUSP', display: 'Otic Suspension' },
+	{ code: 'RECSUSP', display: 'Rectal Suspension' },
+	{ code: 'BAR', display: 'Bar' },
+	{ code: 'BARSOAP', display: 'Bar Soap' },
+	{ code: 'MEDBAR', display: 'Medicated Bar Soap' },
+	{ code: 'CHEWBAR', display: 'Chewable Bar' },
+	{ code: 'BEAD', display: 'Beads' },
+	{ code: 'CAKE', display: 'Cake' },
+	{ code: 'CEMENT', display: 'Cement' },
+	{ code: 'CRYS', display: 'Crystals' },
+	{ code: 'DISK', display: 'Disk' },
+	{ code: 'FLAKE', display: 'Flakes' },
+	{ code: 'GUM', display: 'ChewingGum' },
+	{ code: 'PAD', display: 'Pad' },
+	{ code: 'MEDPAD', display: 'Medicated Pad' },
+	{ code: 'PATCH', display: 'Patch' },
+	{ code: 'TPATH16', display: '16 Hour Transdermal Patch' },
+	{ code: 'TPATH24', display: '24 Hour Transdermal Patch' },
+	{ code: 'TPATH2WK', display: 'Biweekly Transdermal Patch' },
+	{ code: 'TPATH72', display: '72 Hour Transdermal Patch' },
+	{ code: 'TPATHWK', display: 'Weekly Transdermal Patch' },
+	{ code: 'PELLET', display: 'Pellet' },
+	{ code: 'PILL', display: 'Pill' },
+	{ code: 'ERENTCAP', display: 'Extended Release Enteric Coated Capsule' },
+	{ code: 'ERCAP12', display: '12 Hour Extended Release Capsule' },
+	{ code: 'ERCAP24', display: '24 Hour Extended Release Capsule' },
+	{ code: 'ORTAB', display: 'Oral Tablet' },
+	{ code: 'SRBUCTAB', display: 'Sustained Release Buccal Tablet' },
+	{ code: 'CPTAB', display: 'Coated Particles Tablet' },
+	{ code: 'ERECTAB', display: 'Extended Release Enteric Coated Tablet' },
+	{ code: 'ERTAB12', display: '12 Hour Extended Release Tablet' },
+	{ code: 'ERTAB24', display: '24 Hour Extended Release Tablet' },
+	{ code: 'VAGTAB', display: 'Vaginal Tablet' },
+	{ code: 'RECPWD', display: 'Rectal Powder' },
+	{ code: 'VAGPWD', display: 'Vaginal Powder' },
+	{ code: 'RECSUPP', display: 'Rectal Suppository' },
+	{ code: 'URETHSUPP', display: 'Urethral suppository' },
+	{ code: 'VAGSUPP', display: 'Vaginal Suppository' },
+	{ code: 'WAFER', display: 'Wafer' },
+];
+
+export const ORDERABLE_DRUG_FORM_MAP = Object.fromEntries(
+	ORDERABLE_DRUG_FORM_CODES.map((item) => [item.code, item])
+);
+
+export const ORDERABLE_DRUG_FORM_OPTIONS = ORDERABLE_DRUG_FORM_CODES.map((item) => ({
+	value: item.code,
+	label: item.code,
+	sublabel: item.display,
+}));
+
+// Ordered from most specific multi-word Bahasa/English terms to general terms
+const DOSAGE_FORM_KEYWORD_RULES = [
+	// Specific tablets
+	['tablet kunyah', 'CHEWTAB'],
+	['chewable tablet', 'CHEWTAB'],
+	['tablet hisap', 'ORTROCHE'],
+	['tablet isap', 'ORTROCHE'],
+	['lozenge', 'ORTROCHE'],
+	['troche', 'ORTROCHE'],
+	['tablet sublingual', 'SLTAB'],
+	['sublingual tablet', 'SLTAB'],
+	['tablet bukal', 'BUCTAB'],
+	['buccal tablet', 'BUCTAB'],
+	['tablet salut enterik', 'ECTAB'],
+	['enteric coated tablet', 'ECTAB'],
+	['tablet lepas lambat', 'ERTAB'],
+	['extended release tablet', 'ERTAB'],
+	['sustained release tablet', 'ERTAB'],
+	['tablet lepas tunda', 'DRTAB'],
+	['delayed release tablet', 'DRTAB'],
+	['tablet cepat larut', 'DISINTAB'],
+	['disintegrating tablet', 'DISINTAB'],
+	['tablet vagina', 'VAGTAB'],
+	['vaginal tablet', 'VAGTAB'],
+	['tablet oral', 'ORTAB'],
+	['oral tablet', 'ORTAB'],
+	['kaplet', 'CAPLET'],
+	['caplet', 'CAPLET'],
+	['tablet', 'TAB'],
+	// Specific capsules
+	['kapsul salut enterik', 'ENTCAP'],
+	['enteric coated capsule', 'ENTCAP'],
+	['kapsul lepas lambat', 'ERCAP'],
+	['extended release capsule', 'ERCAP'],
+	['kapsul oral', 'ORCAP'],
+	['kapsul lunak', 'ORCAP'],
+	['soft capsule', 'ORCAP'],
+	['softgel', 'ORCAP'],
+	['kapsul', 'CAP'],
+	['capsule', 'CAP'],
+	// Drops
+	['tetes mata', 'OPDROP'],
+	['ophthalmic drops', 'OPDROP'],
+	['tetes telinga', 'OTDROP'],
+	['otic drops', 'OTDROP'],
+	['tetes hidung', 'NDROP'],
+	['nasal drops', 'NDROP'],
+	['tetes oral', 'ORDROP'],
+	['oral drops', 'ORDROP'],
+	['obat tetes', 'DROP'],
+	['tetes', 'DROP'],
+	['drops', 'DROP'],
+	['drop', 'DROP'],
+	// Liquids & oral solutions
+	['obat kumur', 'RINSE'],
+	['cairan kumur', 'RINSE'],
+	['mouthwash', 'RINSE'],
+	['gargle', 'RINSE'],
+	['kumur', 'RINSE'],
+	['rinse', 'RINSE'],
+	['sirup kering', 'SYRUP'],
+	['sirup', 'SYRUP'],
+	['syrup', 'SYRUP'],
+	['eliksir', 'ELIXIR'],
+	['elixir', 'ELIXIR'],
+	['suspensi oral', 'ORSUSP'],
+	['oral suspension', 'ORSUSP'],
+	['suspensi mata', 'OPSUSP'],
+	['suspensi telinga', 'OTSUSP'],
+	['suspensi', 'SUSP'],
+	['suspension', 'SUSP'],
+	['larutan injeksi', 'IVSOL'],
+	['cairan infus', 'IVSOL'],
+	['injeksi', 'IVSOL'],
+	['infus', 'IVSOL'],
+	['intravena', 'IVSOL'],
+	['larutan irigasi mata', 'OPIRSOL'],
+	['larutan irigasi', 'IRSOL'],
+	['cairan irigasi', 'IRSOL'],
+	['larutan oral', 'ORALSOL'],
+	['cairan oral', 'ORALSOL'],
+	['larutan topikal', 'TOPSOL'],
+	['cairan obat luar', 'TOPSOL'],
+	['obat luar', 'TOPSOL'],
+	['larutan', 'SOL'],
+	['solution', 'SOL'],
+	['enema', 'ENEMA'],
+	['douche', 'DOUCHE'],
+	['tingtur', 'TINC'],
+	['tincture', 'TINC'],
+	['linimen', 'LIN'],
+	['liniment', 'LIN'],
+	['minyak topikal', 'TOPOIL'],
+	['minyak', 'OIL'],
+	['sampo', 'SHMP'],
+	['shampoo', 'SHMP'],
+	['sabun cair', 'LIQSOAP'],
+	['sabun batang', 'BARSOAP'],
+	// Creams, ointments, gels, pastes, lotions
+	['krim mata', 'OPCRM'],
+	['krim telinga', 'OTCRM'],
+	['krim hidung', 'NASCRM'],
+	['krim vagina', 'VAGCRM'],
+	['krim rektal', 'RECCRM'],
+	['krim oral', 'ORCRM'],
+	['krim topikal', 'TOPCRM'],
+	['krim kulit', 'TOPCRM'],
+	['krim', 'CRM'],
+	['cream', 'CRM'],
+	['salep mata', 'OPOINT'],
+	['salep telinga', 'OTOINT'],
+	['salep hidung', 'NASOINT'],
+	['salep vagina', 'VAGOINT'],
+	['salep rektal', 'RECOINT'],
+	['salep topikal', 'TOPOINT'],
+	['salep kulit', 'TOPOINT'],
+	['salep', 'OINT'],
+	['ointment', 'OINT'],
+	['gel mata', 'OPGEL'],
+	['gel telinga', 'OTGEL'],
+	['gel hidung', 'NASGEL'],
+	['gel vagina', 'VAGGEL'],
+	['gel topikal', 'TOPGEL'],
+	['gel oral', 'TOPGEL'],
+	['jeli', 'GEL'],
+	['jelly', 'GEL'],
+	['gel', 'GEL'],
+	['pasta gigi', 'TPASTE'],
+	['toothpaste', 'TPASTE'],
+	['pasta', 'PASTE'],
+	['paste', 'PASTE'],
+	['losion topikal', 'TOPLTN'],
+	['losion', 'LTN'],
+	['lotion', 'LTN'],
+	// Powders, suppositories, sprays, inhalers, patches
+	['serbuk tabur', 'TOPPWD'],
+	['bedak', 'TOPPWD'],
+	['serbuk', 'POWD'],
+	['bubuk', 'POWD'],
+	['puyer', 'POWD'],
+	['powder', 'POWD'],
+	['granul', 'GRAN'],
+	['granules', 'GRAN'],
+	['kristal', 'CRYS'],
+	['ovula', 'VAGSUPP'],
+	['supositoria vagina', 'VAGSUPP'],
+	['supositoria rektal', 'RECSUPP'],
+	['supositoria', 'SUPP'],
+	['suppositoria', 'SUPP'],
+	['suppository', 'SUPP'],
+	['semprot hidung', 'NASSPRY'],
+	['nasal spray', 'NASSPRY'],
+	['semprot kulit', 'DERMSPRY'],
+	['dermal spray', 'DERMSPRY'],
+	['semprot', 'SPRY'],
+	['spray', 'SPRY'],
+	['serbuk inhalasi', 'INHLPWD'],
+	['larutan inhalasi', 'INHLSOL'],
+	['nebulizer', 'INHLSOL'],
+	['nebules', 'INHLSOL'],
+	['respules', 'INHLSOL'],
+	['inhaler', 'INHL'],
+	['inhalasi', 'INHL'],
+	['aerosol', 'AER'],
+	['koyo', 'TPATCH'],
+	['plester', 'TPATCH'],
+	['transdermal patch', 'TPATCH'],
+	['patch', 'PATCH'],
+	['permen karet', 'GUM'],
+	['chewing gum', 'GUM'],
+	['wafer', 'WAFER'],
+	['pil', 'PILL'],
+	['pelet', 'PELLET'],
+	['busa', 'FOAM'],
+	['foam', 'FOAM'],
+	['swab antiseptik', 'MEDSWAB'],
+	['swab', 'SWAB'],
+	['kapas alkohol', 'SWAB'],
+	['sendok takar', 'SCOOP'],
+	['sendok', 'SCOOP'],
+	['aplikator', 'APPFUL'],
+];
+
+const CONTAINER_UOM_FALLBACK = {
+	botol: 'SOL',
+	bottle: 'SOL',
+	btl: 'SOL',
+	flakon: 'SOL',
+	tube: 'OINT',
+	ampul: 'IVSOL',
+	ampoule: 'IVSOL',
+	amp: 'IVSOL',
+	vial: 'IVSOL',
+	syringe: 'IVSOL',
+	'prefilled syringe': 'IVSOL',
+	cartridge: 'IVSOL',
+	carpule: 'IVSOL',
+	sachet: 'POWD',
+	sch: 'POWD',
+	bungkus: 'POWD',
+	kantong: 'POWD',
+	pouch: 'POWD',
+	pot: 'CRM',
+	strip: 'TAB',
+	blister: 'TAB',
+	keping: 'TAB',
+	dus: 'TAB',
+	dos: 'TAB',
+	box: 'TAB',
+	kotak: 'TAB',
+	pcs: 'TAB',
+	buah: 'TAB',
+	unit: 'TAB',
+	syr: 'SYRUP',
+	tab: 'TAB',
+	cap: 'CAP',
+	supp: 'SUPP',
+};
+
+function matchOrderableDrugFormText(text) {
+	if (!text) return null;
+	const trimmed = String(text).trim();
+	if (!trimmed) return null;
+	if (ORDERABLE_DRUG_FORM_MAP[trimmed]) return trimmed;
+	const upper = trimmed.toUpperCase();
+	if (ORDERABLE_DRUG_FORM_MAP[upper]) return upper;
+
+	const lower = trimmed.toLowerCase();
+	for (const [keyword, code] of DOSAGE_FORM_KEYWORD_RULES) {
+		if (lower === keyword || lower.includes(keyword)) {
+			return code;
+		}
+	}
+	return null;
+}
+
+/**
+ * Convert Kemenkes KFA `uom` (in Bahasa Indonesia) and optional `dosageForm`
+ * to a valid case-sensitive HL7 `v3-orderableDrugForm` code.
+ */
+export function mapUomToOrderableDrugForm(uom, dosageForm = '') {
+	const direct = matchOrderableDrugFormText(uom);
+	if (direct) return direct;
+
+	// If uom is a container/packaging term (e.g. Botol, Tube, Ampul, Vial, Sachet),
+	// prefer matching the drug's dosage_form first if available.
+	const fromDosageForm = matchOrderableDrugFormText(dosageForm);
+	if (fromDosageForm) return fromDosageForm;
+
+	if (uom) {
+		const lower = String(uom).trim().toLowerCase();
+		if (CONTAINER_UOM_FALLBACK[lower]) {
+			return CONTAINER_UOM_FALLBACK[lower];
+		}
+		for (const [container, code] of Object.entries(CONTAINER_UOM_FALLBACK)) {
+			if (lower.includes(container)) return code;
+		}
+	}
+	return null;
+}
+
 // Admin table names mapped to schema keys
 export const ADMIN_TABLES = {
 	'users': {
@@ -241,6 +769,7 @@ export const ADMIN_TABLES = {
 			{ key: 'password', label: 'Password', type: 'password', placeholder: 'Leave blank to keep current' },
 			{ key: 'role', label: 'Role', type: 'select', required: true, options: ['admin', 'kasir', 'dokter', 'suster'] },
 			{ key: 'doctor_code', label: 'Doctor Code', type: 'text', maxLength: 5 },
+			{ key: 'ihs_practitioner_id', label: 'IHS Practitioner ID', type: 'text', maxLength: 30, placeholder: 'e.g. N10000001' },
 			{ key: 'profile_image_url', label: 'Profile Image URL', type: 'image' },
 			{ key: 'is_active', label: 'Is Active', type: 'boolean', defaultValue: true },
 			{
@@ -313,6 +842,7 @@ export const ADMIN_TABLES = {
 		fields: [
 			{ key: 'id', label: 'ID (O000001 format)', type: 'text', required: true, maxLength: 10, editReadOnly: true },
 			{ key: 'nik', label: 'NIK', type: 'text', maxLength: 20 },
+			{ key: 'ihs_number', label: 'IHS Number', type: 'text', maxLength: 30, placeholder: 'SATUSEHAT Patient IHS Number' },
 			{ key: 'nama_lengkap', label: 'Nama Lengkap', type: 'text', required: true },
 			{ key: 'birth_date', label: 'Tanggal Lahir', type: 'date', required: true },
 			{ key: 'birthplace', label: 'Tempat Lahir', type: 'text' },
@@ -350,9 +880,12 @@ export const ADMIN_TABLES = {
 		fields: [
 			{ key: 'id', label: 'ID', type: 'uuid', readOnly: true, autoGenerate: true },
 			{ key: 'patient_id', label: 'Patient', type: 'fk', required: true, fkTable: 'patients', fkLabel: 'nama_lengkap' },
+			{ key: 'encounter_id', label: 'Encounter', type: 'fk', fkTable: 'encounters', fkLabel: 'id' },
 			{ key: 'terminology_id', label: 'Terminology', type: 'fk', fkTable: 'terminology', fkLabel: 'display' },
 			{ key: 'type', label: 'Type', type: 'select', required: true, options: ['personal', 'family'] },
 			{ key: 'description', label: 'Description', type: 'textarea' },
+			{ key: 'satusehat_id', label: 'SATUSEHAT ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_sent_at', label: 'SATUSEHAT Sent At', type: 'datetime', readOnly: true },
 			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true }
 		]
 	},
@@ -363,8 +896,23 @@ export const ADMIN_TABLES = {
 			{ key: 'id', label: 'ID', type: 'uuid', readOnly: true, autoGenerate: true },
 			{ key: 'patient_id', label: 'Patient', type: 'fk', required: true, fkTable: 'patients', fkLabel: 'nama_lengkap' },
 			{ key: 'substance_id', label: 'Substance (Terminology)', type: 'fk', fkTable: 'terminology', fkLabel: 'display' },
-			{ key: 'reaction', label: 'Reaction Code', type: 'text', maxLength: 50 },
-			{ key: 'reaction_display', label: 'Reaction Display', type: 'text' },
+			{
+				key: 'category',
+				label: 'Category',
+				type: 'select',
+				required: true,
+				options: ALLERGY_CATEGORIES.map((c) => ({ value: c.code, label: c.display }))
+			},
+			{
+				key: 'reaction',
+				label: 'Reaction (SNOMED)',
+				type: 'select',
+				options: ALLERGY_REACTIONS.map((r) => ({ value: r.code, label: `${r.display} (${r.code})` }))
+			},
+			{ key: 'reaction_display', label: 'Reaction Display', type: 'text', placeholder: 'Auto-filled from Reaction if blank' },
+			{ key: 'recorded_by', label: 'Recorded By', type: 'fk', fkTable: 'users', fkLabel: 'name' },
+			{ key: 'satusehat_id', label: 'SATUSEHAT ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_sent_at', label: 'SATUSEHAT Sent At', type: 'datetime', readOnly: true },
 			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true }
 		]
 	},
@@ -374,10 +922,15 @@ export const ADMIN_TABLES = {
 		fields: [
 			{ key: 'id', label: 'ID', type: 'uuid', readOnly: true, autoGenerate: true },
 			{ key: 'patient_id', label: 'Patient', type: 'fk', required: true, fkTable: 'patients', fkLabel: 'nama_lengkap' },
+			{ key: 'encounter_id', label: 'Encounter', type: 'fk', fkTable: 'encounters', fkLabel: 'id' },
 			{ key: 'terminology_id', label: 'Medication (Terminology)', type: 'fk', fkTable: 'terminology', fkLabel: 'display' },
 			{ key: 'dosage_form', label: 'Dosage Form', type: 'text' },
 			{ key: 'dosage', label: 'Dosage', type: 'text' },
 			{ key: 'note', label: 'Note', type: 'textarea' },
+			{ key: 'clinical_status', label: 'Clinical Status', type: 'select', options: ['active', 'completed', 'stopped'], defaultValue: 'active' },
+			{ key: 'satusehat_medication_id', label: 'SATUSEHAT Medication ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_id', label: 'SATUSEHAT Statement ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_sent_at', label: 'SATUSEHAT Sent At', type: 'datetime', readOnly: true },
 			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true }
 		]
 	},
@@ -386,7 +939,7 @@ export const ADMIN_TABLES = {
 		schema: 'terminologyMaster',
 		fields: [
 			{ key: 'id', label: 'ID', type: 'uuid', readOnly: true, autoGenerate: true },
-			{ key: 'system', label: 'System', type: 'select', required: true, options: ['SNOMED', 'ICD-10', 'ICD-9-CM', 'KFA'] },
+			{ key: 'system', label: 'System', type: 'select', required: true, options: ['SNOMED', 'ICD-10', 'ICD-9-CM', 'KFA', 'CLINICAL-TERM'] },
 			{ key: 'code', label: 'Code', type: 'text', required: true, maxLength: 30 },
 			{ key: 'display', label: 'Display', type: 'text', required: true }
 		]
@@ -412,6 +965,7 @@ export const ADMIN_TABLES = {
 		schema: 'encounters',
 		fields: [
 			{ key: 'id', label: 'ID', type: 'text', required: true, maxLength: 30, editReadOnly: true },
+			{ key: 'satusehat_encounter_id', label: 'SATUSEHAT Encounter ID', type: 'uuid', readOnly: true },
 			{ key: 'patient_id', label: 'Patient', type: 'fk', required: true, fkTable: 'patients', fkLabel: 'nama_lengkap' },
 			{ key: 'kasir_id', label: 'Kasir', type: 'fk', fkTable: 'users', fkLabel: 'name', fkFilter: { role: 'kasir,suster' } },
 			{ key: 'doctor_id', label: 'Doctor', type: 'fk', required: true, fkTable: 'users', fkLabel: 'name', fkFilter: { role: 'dokter' } },
@@ -419,7 +973,7 @@ export const ADMIN_TABLES = {
 			{ key: 'form_mode', label: 'Form Mode', type: 'select', options: ['SOAP', 'SOAP_WHO'], defaultValue: 'SOAP' },
 			{ key: 'status', label: 'Status', type: 'select', required: true, options: ['Planned', 'In Progress', 'On Hold', 'Discharged', 'Completed', 'Cancelled', 'Discontinued'], defaultValue: 'Planned' },
 			{ key: 'encounter_reason_id', label: 'Encounter Reason', type: 'fk', fkTable: 'terminology', fkLabel: 'display' },
-			{ key: 'reason_type', label: 'Reason Type', type: 'select', options: ['Finding', 'Procedure', 'Situation', 'Event'] },
+			{ key: 'reason_type', label: 'Reason Type', type: 'select', options: REASON_CATEGORIES.map((r) => ({ value: r.key, label: r.label })) },
 			{ key: 'subjective', label: 'Subjective', type: 'textarea' },
 			{ key: 'objective', label: 'Objective', type: 'textarea' },
 			{ key: 'assessment', label: 'Assessment', type: 'textarea' },
@@ -428,6 +982,12 @@ export const ADMIN_TABLES = {
 			{ key: 'keterangan', label: 'Keterangan', type: 'textarea' },
 			{ key: 'encounter_referral_id', label: 'Referral In', type: 'fk', fkTable: 'encounter-referrals', fkLabel: 'id' },
 			{ key: 'soap_document_id', label: 'SOAP Document', type: 'fk', fkTable: 'documents', fkLabel: 'file_name' },
+			{ key: 'location_id', label: 'Location', type: 'fk', fkTable: 'locations', fkLabel: 'name' },
+			{ key: 'send_to_satusehat', label: 'Kirim ke SATUSEHAT', type: 'boolean', defaultValue: false },
+			{ key: 'pregnancy_status', label: 'Status Kehamilan (Kunjungan)', type: 'boolean' },
+			{ key: 'satusehat_chief_complaint_id', label: 'SATUSEHAT Chief Complaint ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_status', label: 'SATUSEHAT Status', type: 'text', readOnly: true },
+			{ key: 'satusehat_sent_at', label: 'SATUSEHAT Sent At', type: 'datetime', readOnly: true },
 			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true },
 			{ key: 'updated_at', label: 'Updated At', type: 'datetime', readOnly: true }
 		]
@@ -511,6 +1071,9 @@ export const ADMIN_TABLES = {
 			{ key: 'tooth_id', label: 'Tooth', type: 'text', required: true },
 			{ key: 'icd10_id', label: 'ICD-10', type: 'fk', required: true, fkTable: 'terminology', fkLabel: 'display' },
 			{ key: 'is_primary', label: 'Is Primary', type: 'boolean', defaultValue: false },
+			{ key: 'diagnosis_role', label: 'Diagnosis Role', type: 'select', options: DIAGNOSIS_ROLES.map((r) => ({ value: r.code, label: `${r.code} - ${r.display}` })) },
+			{ key: 'satusehat_id', label: 'SATUSEHAT ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_sent_at', label: 'SATUSEHAT Sent At', type: 'datetime', readOnly: true },
 			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true }
 		]
 	},
@@ -521,6 +1084,11 @@ export const ADMIN_TABLES = {
 			{ key: 'id', label: 'ID', type: 'uuid', readOnly: true, autoGenerate: true },
 			{ key: 'tooth_id', label: 'Tooth', type: 'text', required: true },
 			{ key: 'icd9cm_id', label: 'ICD-9-CM', type: 'fk', required: true, fkTable: 'terminology', fkLabel: 'display' },
+			{ key: 'status', label: 'Status', type: 'select', options: ['preparation', 'in-progress', 'completed', 'not-done', 'entered-in-error'], defaultValue: 'completed' },
+			{ key: 'performed_at', label: 'Performed At', type: 'datetime' },
+			{ key: 'performed_by', label: 'Performed By', type: 'fk', fkTable: 'users', fkLabel: 'name' },
+			{ key: 'satusehat_id', label: 'SATUSEHAT ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_sent_at', label: 'SATUSEHAT Sent At', type: 'datetime', readOnly: true },
 			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true }
 		]
 	},
@@ -534,7 +1102,11 @@ export const ADMIN_TABLES = {
 			{ key: 'dosage_form', label: 'Dosage Form', type: 'text' },
 			{ key: 'dosage', label: 'Dosage', type: 'text' },
 			{ key: 'quantity', label: 'Quantity', type: 'number' },
+			{ key: 'quantity_unit', label: 'Quantity Unit', type: 'text', maxLength: 10, placeholder: 'TAB, CAP, ...' },
 			{ key: 'instruction', label: 'Instruction', type: 'textarea' },
+			{ key: 'satusehat_medication_id', label: 'SATUSEHAT Medication ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_id', label: 'SATUSEHAT Request ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_sent_at', label: 'SATUSEHAT Sent At', type: 'datetime', readOnly: true },
 			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true }
 		]
 	},
@@ -544,9 +1116,16 @@ export const ADMIN_TABLES = {
 		fields: [
 			{ key: 'id', label: 'ID', type: 'uuid', readOnly: true, autoGenerate: true },
 			{ key: 'encounter_id', label: 'Encounter', type: 'fk', required: true, fkTable: 'encounters', fkLabel: 'id' },
+			{ key: 'follow_up_type', label: 'Follow-Up Type', type: 'select', options: ['control', 'referral'], defaultValue: 'control' },
+			{ key: 'target_doctor_id', label: 'Target Doctor', type: 'fk', fkTable: 'users', fkLabel: 'name', fkFilter: { role: 'dokter' } },
 			{ key: 'doctor_code', label: 'Doctor Code', type: 'text', required: true, maxLength: 10 },
 			{ key: 'referral_date', label: 'Referral Date', type: 'date', required: true },
+			{ key: 'occurrence_date', label: 'Occurrence Date', type: 'date' },
+			{ key: 'status', label: 'Status', type: 'select', options: ['active', 'completed', 'revoked'], defaultValue: 'active' },
+			{ key: 'patient_instruction', label: 'Patient Instruction', type: 'textarea' },
 			{ key: 'note', label: 'Note', type: 'textarea' },
+			{ key: 'satusehat_id', label: 'SATUSEHAT ID', type: 'uuid', readOnly: true },
+			{ key: 'satusehat_sent_at', label: 'SATUSEHAT Sent At', type: 'datetime', readOnly: true },
 			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true }
 		]
 	},
@@ -610,6 +1189,17 @@ export const ADMIN_TABLES = {
 			{ key: 'cashier_id', label: 'Cashier', type: 'fk', required: true, fkTable: 'users', fkLabel: 'name', fkFilter: { role: 'kasir,suster' } },
 			{ key: 'paid_at', label: 'Paid At', type: 'datetime' },
 			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true }
+		]
+	},
+	'locations': {
+		label: 'Locations',
+		schema: 'locations',
+		fields: [
+			{ key: 'id', label: 'ID (SATUSEHAT Location ID)', type: 'uuid', editReadOnly: true, placeholder: 'UUID SATUSEHAT (kosongkan untuk auto)' },
+			{ key: 'code', label: 'Code', type: 'text', required: true, maxLength: 50, placeholder: 'e.g. R-J' },
+			{ key: 'name', label: 'Name', type: 'text', required: true, placeholder: 'e.g. Ruang J' },
+			{ key: 'created_at', label: 'Created At', type: 'datetime', readOnly: true },
+			{ key: 'updated_at', label: 'Updated At', type: 'datetime', readOnly: true }
 		]
 	}
 };

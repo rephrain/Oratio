@@ -36,6 +36,69 @@
       "when": 1787065261236,
       "tag": "0004_loving_payback",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796488254808,
+      "tag": "0005_cloudy_owl",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796644902736,
+      "tag": "0006_mixed_squadron_sinister",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796995341598,
+      "tag": "0007_loose_nicolaos",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797078586996,
+      "tag": "0008_slim_warstar",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0009_patient_ihs_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797133818015,
+      "tag": "0010_noisy_enchantress",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797423210106,
+      "tag": "0011_empty_the_captain",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797681627749,
+      "tag": "0012_solid_killer_shrike",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798195959813,
+      "tag": "0013_familiar_newton_destine",
+      "breakpoints": true
     }
   ]
 }

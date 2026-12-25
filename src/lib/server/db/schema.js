@@ -13,7 +13,7 @@ export const encounterStatusEnum = pgEnum('encounter_status', [
 ]);
 export const formModeEnum = pgEnum('form_mode', ['SOAP', 'SOAP_WHO']);
 export const paymentModeEnum = pgEnum('payment_mode', ['NORMAL', 'VOUCHER']);
-export const terminologySystemEnum = pgEnum('terminology_system', ['SNOMED', 'ICD-10', 'ICD-9-CM', 'KFA']);
+export const terminologySystemEnum = pgEnum('terminology_system', ['SNOMED', 'ICD-10', 'ICD-9-CM', 'KFA', 'CLINICAL-TERM']);
 export const statusHistoryStatusEnum = pgEnum('status_history_status', ['Arrived', 'In Progress', 'Finished']);
 
 
@@ -22,6 +22,8 @@ export const statusHistoryStatusEnum = pgEnum('status_history_status', ['Arrived
 // =============================================================
 export const users = pgTable('users', {
 	id: uuid('id').defaultRandom().primaryKey(),
+	nik: varchar('nik', { length: 20 }).unique(),
+	ihs_practitioner_id: varchar('ihs_practitioner_id', { length: 30 }),
 	name: text('name').notNull(),
 	username: varchar('username', { length: 50 }).notNull().unique(),
 	password_hash: text('password_hash').notNull(),
@@ -53,6 +55,9 @@ export const terminologyMaster = pgTable('terminology_master', {
 export const patients = pgTable('patients', {
 	id: varchar('id', { length: 10 }).primaryKey(),  // O000001 format
 	nik: varchar('nik', { length: 20 }).unique(),
+	ihs_number: varchar('ihs_number', { length: 30 }),
+	ihs_lookup_status: varchar('ihs_lookup_status', { length: 20 }),
+	ihs_checked_at: timestamp('ihs_checked_at'),
 	nama_lengkap: text('nama_lengkap').notNull(),
 	birth_date: date('birth_date').notNull(),
 	birthplace: text('birthplace'),
@@ -99,9 +104,12 @@ export const patients = pgTable('patients', {
 export const patientDiseaseHistory = pgTable('patient_disease_history', {
 	id: uuid('id').defaultRandom().primaryKey(),
 	patient_id: varchar('patient_id', { length: 10 }).notNull().references(() => patients.id, { onDelete: 'cascade' }),
+	encounter_id: varchar('encounter_id', { length: 30 }).references(() => encounters.id),
+	satusehat_id: uuid('satusehat_id'),
 	terminology_id: uuid('terminology_id').references(() => terminologyMaster.id),
 	type: varchar('type', { length: 20 }).notNull(),  // 'personal' or 'family'
 	description: text('description'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
 	created_at: timestamp('created_at').defaultNow().notNull()
 });
 
@@ -111,13 +119,20 @@ export const patientDiseaseHistory = pgTable('patient_disease_history', {
 // =============================================================
 export const patientAllergy = pgTable('patient_allergy', {
 	id: uuid('id').defaultRandom().primaryKey(),
-	patient_id: varchar('patient_id', { length: 20 })
+	satusehat_id: uuid('satusehat_id'),                       // returned resource id
+
+	patient_id: varchar('patient_id', { length: 10 })
 		.notNull()
 		.references(() => patients.id, { onDelete: 'cascade' }),
 	substance_id: uuid('substance_id')
 		.references(() => terminologyMaster.id),
+	category: varchar('category', { length: 30 }), // food, medication, environment, biologic
 	reaction: varchar('reaction', { length: 50 }),
 	reaction_display: text('reaction_display'),
+
+	recorded_by: uuid('recorded_by').references(() => users.id),
+
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
 	created_at: timestamp('created_at').defaultNow().notNull()
 });
 
@@ -129,10 +144,15 @@ export const patientAllergy = pgTable('patient_allergy', {
 export const patientMedication = pgTable('patient_medication', {
 	id: uuid('id').defaultRandom().primaryKey(),
 	patient_id: varchar('patient_id', { length: 10 }).notNull().references(() => patients.id, { onDelete: 'cascade' }),
+	encounter_id: varchar('encounter_id', { length: 30 }),
 	terminology_id: uuid('terminology_id').references(() => terminologyMaster.id),
 	dosage_form: text('dosage_form'),
 	dosage: text('dosage'),
 	note: text('note'),
+	clinical_status: varchar('clinical_status', { length: 20 }).default('active'), // active | completed | stopped
+	satusehat_medication_id: uuid('satusehat_medication_id'),
+	satusehat_id: uuid('satusehat_id'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
 	created_at: timestamp('created_at').defaultNow().notNull()
 });
 
@@ -142,6 +162,7 @@ export const patientMedication = pgTable('patient_medication', {
 // =============================================================
 export const encounters = pgTable('encounters', {
 	id: varchar('id', { length: 30 }).primaryKey(),  // YYYYMM{DoctorCode}{6-digit-seq}
+	satusehat_encounter_id: uuid('satusehat_encounter_id'),
 
 	patient_id: varchar('patient_id', { length: 10 }).notNull().references(() => patients.id, { onDelete: 'cascade' }),
 	kasir_id: uuid('kasir_id').references(() => users.id),
@@ -150,6 +171,7 @@ export const encounters = pgTable('encounters', {
 	queue_number: integer('queue_number'),
 	form_mode: formModeEnum('form_mode').default('SOAP'),
 	status: encounterStatusEnum('status').default('Planned').notNull(),
+	satusehat_status: varchar('satusehat_status', { length: 20 }),   // last status pushed: arrived | in-progress | finished | cancelled
 
 	// Visit reason — FK to terminology_master (encounter_reason)
 	encounter_reason_id: uuid('encounter_reason_id').references(() => terminologyMaster.id),
@@ -168,6 +190,15 @@ export const encounters = pgTable('encounters', {
 
 	// SOAP document
 	soap_document_id: uuid('soap_document_id').references(() => documents.id),
+
+	// SATUSEHAT Location
+	location_id: uuid('location_id').references(() => locations.id),
+
+	// SATUSEHAT Kemenkes flag
+	send_to_satusehat: boolean('send_to_satusehat').default(false).notNull(),
+	pregnancy_status: boolean('pregnancy_status'),
+	satusehat_chief_complaint_id: uuid('satusehat_chief_complaint_id'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
 
 	created_at: timestamp('created_at').defaultNow().notNull(),
 	updated_at: timestamp('updated_at').defaultNow().notNull()
@@ -307,6 +338,7 @@ export const odontogramRestorationSurfaces = pgTable('odontogram_restoration_sur
 // ─────────────────────────────────────────────
 export const odontogramDiagnoses = pgTable('odontogram_diagnoses', {
 	id: uuid('id').defaultRandom().primaryKey(),
+	satusehat_id: uuid('satusehat_id'),
 	tooth_id: uuid('tooth_id')
 		.notNull()
 		.references(() => odontogramTeeth.id, { onDelete: 'cascade' }),
@@ -314,6 +346,8 @@ export const odontogramDiagnoses = pgTable('odontogram_diagnoses', {
 		.notNull()
 		.references(() => terminologyMaster.id, { onDelete: 'cascade' }),
 	is_primary: boolean('is_primary').default(false).notNull(),
+	diagnosis_role: varchar('diagnosis_role', { length: 20 }), // CC, AD, DD, CM, pre-op, post-op, billing
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
 
 	created_at: timestamp('created_at').defaultNow().notNull(),
 }, (table) => ({
@@ -333,11 +367,72 @@ export const odontogramProcedures = pgTable('odontogram_procedures', {
 	icd9cm_id: uuid('icd9cm_id')
 		.notNull()
 		.references(() => terminologyMaster.id, { onDelete: 'cascade' }),
+	status: varchar('status', { length: 20 }).default('completed'), // preparation | in-progress | completed | not-done | entered-in-error
+	performed_at: timestamp('performed_at'),
+	performed_by: uuid('performed_by').references(() => users.id),
+	satusehat_id: uuid('satusehat_id'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
 
 	created_at: timestamp('created_at').defaultNow().notNull(),
 }, (table) => ({
 	uniqueToothProcedure: unique('uq_tooth_icd9cm')
 		.on(table.tooth_id, table.icd9cm_id),
+}));
+
+// ─────────────────────────────────────────────
+// SOAP-mode Diagnoses (ICD-10) & Procedures (ICD-9-CM) without odontogram tooth
+// ─────────────────────────────────────────────
+export const encounterDiagnoses = pgTable('encounter_diagnoses', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	encounter_id: varchar('encounter_id', { length: 30 })
+		.notNull()
+		.references(() => encounters.id, { onDelete: 'cascade' }),
+	icd10_id: uuid('icd10_id')
+		.notNull()
+		.references(() => terminologyMaster.id, { onDelete: 'cascade' }),
+	is_primary: boolean('is_primary').default(false).notNull(),
+	diagnosis_role: varchar('diagnosis_role', { length: 20 }), // CC, AD, DD, CM, pre-op, post-op, billing
+	satusehat_id: uuid('satusehat_id'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
+	created_at: timestamp('created_at').defaultNow().notNull(),
+}, (table) => ({
+	uniqueEncounterDiagnosis: unique('uq_encounter_icd10')
+		.on(table.encounter_id, table.icd10_id),
+}));
+
+export const encounterProcedures = pgTable('encounter_procedures', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	encounter_id: varchar('encounter_id', { length: 30 })
+		.notNull()
+		.references(() => encounters.id, { onDelete: 'cascade' }),
+	icd9cm_id: uuid('icd9cm_id')
+		.notNull()
+		.references(() => terminologyMaster.id, { onDelete: 'cascade' }),
+	status: varchar('status', { length: 20 }).default('completed'), // preparation | in-progress | completed | not-done | entered-in-error
+	performed_at: timestamp('performed_at'),
+	performed_by: uuid('performed_by').references(() => users.id),
+	satusehat_id: uuid('satusehat_id'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
+	created_at: timestamp('created_at').defaultNow().notNull(),
+}, (table) => ({
+	uniqueEncounterProcedure: unique('uq_encounter_icd9cm')
+		.on(table.encounter_id, table.icd9cm_id),
+}));
+
+// ─────────────────────────────────────────────
+// LEVEL 3c — Patient Education (SATUSEHAT Requirement 9)
+// ─────────────────────────────────────────────
+export const encounterEducation = pgTable('encounter_education', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	encounter_id: varchar('encounter_id', { length: 30 })
+		.notNull()
+		.references(() => encounters.id, { onDelete: 'cascade' }),
+	education_key: varchar('education_key', { length: 20 }).notNull(), // disease | risk | complication | prognosis | alternative
+	satusehat_id: uuid('satusehat_id'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
+	created_at: timestamp('created_at').defaultNow().notNull()
+}, (table) => ({
+	uniqueEncounterEducation: unique('uq_encounter_education').on(table.encounter_id, table.education_key)
 }));
 
 
@@ -351,7 +446,11 @@ export const encounterPrescriptions = pgTable('encounter_prescriptions', {
 	dosage_form: text('dosage_form'),
 	dosage: text('dosage'),
 	quantity: integer('quantity'),
+	quantity_unit: varchar('quantity_unit', { length: 10 }), // TAB | CAP | ... (orderableDrugForm)
 	instruction: text('instruction'),
+	satusehat_medication_id: uuid('satusehat_medication_id'),
+	satusehat_id: uuid('satusehat_id'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
 	created_at: timestamp('created_at').defaultNow().notNull()
 });
 
@@ -361,12 +460,19 @@ export const encounterPrescriptions = pgTable('encounter_prescriptions', {
 // =============================================================
 export const encounterReferrals = pgTable('encounter_referrals', {
 	id: uuid('id').defaultRandom().primaryKey(),
+	satusehat_id: uuid('satusehat_id'),
 	encounter_id: varchar('encounter_id', { length: 30 })
 		.notNull()
 		.references(() => encounters.id, { onDelete: 'cascade' }),
+	follow_up_type: varchar('follow_up_type', { length: 20 }).default('control'), // control | referral
+	target_doctor_id: uuid('target_doctor_id').references(() => users.id),
 	doctor_code: varchar('doctor_code', { length: 10 }).notNull(),
 	referral_date: date('referral_date').notNull(),
+	occurrence_date: date('occurrence_date'),
+	patient_instruction: text('patient_instruction'),
+	status: varchar('status', { length: 20 }).default('active'), // active | completed | revoked
 	note: text('note'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
 	created_at: timestamp('created_at').defaultNow().notNull()
 });
 
@@ -555,6 +661,49 @@ export const authAuditLogs = pgTable('auth_audit_logs', {
 });
 
 
+// =============================================================
+// 23. LOCATIONS (SATUSEHAT Location master)
+// =============================================================
+export const locations = pgTable('locations', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	code: varchar('code', { length: 50 }).notNull().unique(),
+	name: text('name').notNull(),
+	created_at: timestamp('created_at').defaultNow().notNull(),
+	updated_at: timestamp('updated_at').defaultNow().notNull()
+});
+
+
+// =============================================================
+// 24. SATUSEHAT OBSERVATIONS (tracking sent Observation IDs)
+// =============================================================
+export const satusehatObservations = pgTable('satusehat_observations', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	encounter_id: varchar('encounter_id', { length: 30 }).notNull().references(() => encounters.id, { onDelete: 'cascade' }),
+	source_type: varchar('source_type', { length: 40 }).notNull(),
+	source_key: varchar('source_key', { length: 60 }).notNull().default(''),
+	satusehat_id: uuid('satusehat_id'),
+	satusehat_sent_at: timestamp('satusehat_sent_at'),
+	created_at: timestamp('created_at').defaultNow().notNull()
+}, (table) => ({
+	uniqueSatusehatObservation: unique('uq_satusehat_observation').on(table.encounter_id, table.source_type, table.source_key)
+}));
+
+
+// =============================================================
+// 25. SATUSEHAT DENTAL CODES (lookup for Observation coding)
+// =============================================================
+export const satusehatDentalCodes = pgTable('satusehat_dental_codes', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	category: varchar('category', { length: 30 }).notNull(),
+	local_value: varchar('local_value', { length: 50 }).notNull(),
+	system: text('system').notNull(),
+	code: varchar('code', { length: 30 }).notNull(),
+	display: text('display').notNull()
+}, (table) => ({
+	uniqueDentalCode: unique('uq_dental_code').on(table.category, table.local_value)
+}));
+
+
 
 // =============================================================
 // RELATIONS
@@ -638,6 +787,17 @@ export const documentsRelations = relations(documents, ({ one }) => ({
 
 export const statusHistoryRelations = relations(statusHistory, ({ one }) => ({
 	encounter: one(encounters, { fields: [statusHistory.encounter_id], references: [encounters.id] })
+}));
+
+export const encounterDiagnosesRelations = relations(encounterDiagnoses, ({ one }) => ({
+	encounter: one(encounters, { fields: [encounterDiagnoses.encounter_id], references: [encounters.id] }),
+	icd10: one(terminologyMaster, { fields: [encounterDiagnoses.icd10_id], references: [terminologyMaster.id] })
+}));
+
+export const encounterProceduresRelations = relations(encounterProcedures, ({ one }) => ({
+	encounter: one(encounters, { fields: [encounterProcedures.encounter_id], references: [encounters.id] }),
+	icd9cm: one(terminologyMaster, { fields: [encounterProcedures.icd9cm_id], references: [terminologyMaster.id] }),
+	performer: one(users, { fields: [encounterProcedures.performed_by], references: [users.id] })
 }));
 
 export const encounterOdontogramsRelations = relations(encounterOdontograms, ({ one, many }) => ({

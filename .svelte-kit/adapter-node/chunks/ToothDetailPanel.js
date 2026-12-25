@@ -1,6 +1,6 @@
 import { c as create_ssr_component, d as createEventDispatcher, f as add_attribute, e as escape, g as each, v as validate_component } from "./ssr.js";
 import { S as SearchableSelect } from "./SearchableSelect.js";
-import { K as KEADAAN, P as PROTESA, B as BAHAN_PROTESA, R as RESTORASI, a as BAHAN_RESTORASI } from "./constants.js";
+import { K as KEADAAN, P as PROTESA, B as BAHAN_PROTESA, R as RESTORASI, c as BAHAN_RESTORASI, D as DIAGNOSIS_ROLES } from "./constants.js";
 const SingleToothMap = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let isLower;
   let isRightSideOfMouth;
@@ -152,6 +152,22 @@ function getPositionalName(clinical, toothNum) {
   return "center";
 }
 const ToothDetailPanel = create_ssr_component(($$result, $$props, $$bindings, slots) => {
+  const PROCEDURE_STATUS_OPTIONS = [
+    { value: "completed", label: "Completed" },
+    {
+      value: "in-progress",
+      label: "In Progress"
+    },
+    {
+      value: "preparation",
+      label: "Preparation"
+    },
+    { value: "not-done", label: "Not Done" },
+    {
+      value: "entered-in-error",
+      label: "Entered in Error"
+    }
+  ];
   let { show = false } = $$props;
   let { initialData = {} } = $$props;
   let { searchIcd10Fn = null } = $$props;
@@ -247,7 +263,9 @@ const ToothDetailPanel = create_ssr_component(($$result, $$props, $$bindings, sl
       {},
       {}
     )}</div> <div class="space-y-2">${each(t.diagnoses, (diag, i) => {
-      return `<div class="${"flex items-start gap-3 p-3 bg-red-50/30 rounded-xl border border-red-100 " + escape(diag.is_primary ? "ring-1 ring-red-300" : "", true)}"><div class="pt-0.5"><input type="radio" name="primary_diag" class="text-red-500 focus:ring-red-500" ${diag.is_primary ? "checked" : ""} title="Set as Primary"></div> <div class="flex-1"><p class="text-xs font-bold text-slate-800 leading-tight">${escape(diag.diagnosis_display)}</p> <div class="flex items-center gap-2 mt-1"><span class="text-[10px] font-mono text-red-600 bg-red-100 px-1.5 py-0.5 rounded uppercase">${escape(diag.diagnosis_code)}</span> ${diag.is_primary ? `<span class="text-[10px] font-black text-red-500 uppercase tracking-widest" data-svelte-h="svelte-15xgo5c">Primary</span>` : ``} </div></div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-1d5uwfi"><span class="material-symbols-outlined text-[18px]">close</span></button> </div>`;
+      return `<div class="${"flex items-start gap-3 p-3 bg-red-50/30 rounded-xl border border-red-100 " + escape(diag.is_primary ? "ring-1 ring-red-300" : "", true)}"><div class="pt-0.5"><input type="radio" name="primary_diag" class="text-red-500 focus:ring-red-500" ${diag.is_primary ? "checked" : ""} title="Set as Primary"></div> <div class="flex-1"><p class="text-xs font-bold text-slate-800 leading-tight">${escape(diag.diagnosis_display)}</p> <div class="flex items-center gap-2 mt-1 flex-wrap"><span class="text-[10px] font-mono text-red-600 bg-red-100 px-1.5 py-0.5 rounded uppercase">${escape(diag.diagnosis_code)}</span> ${diag.is_primary ? `<span class="text-[10px] font-black text-red-500 uppercase tracking-widest" data-svelte-h="svelte-15xgo5c">Primary</span>` : ``}</div> <div class="mt-2"><select class="w-full py-1 px-2 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:ring-primary focus:border-primary"><option value="" data-svelte-h="svelte-950vj1">Role: Auto (konteks klinis)</option>${each(DIAGNOSIS_ROLES, (role) => {
+        return `<option${add_attribute("value", role.code, 0)}>${escape(role.code)} — ${escape(role.display)}</option>`;
+      })}</select> </div></div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-1d5uwfi"><span class="material-symbols-outlined text-[18px]">close</span></button> </div>`;
     })}</div></section>  <section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4"><h3 class="text-xs font-bold uppercase tracking-widest text-slate-400" data-svelte-h="svelte-dfv2v0">Level 3: Tindakan (ICD-9-CM)</h3> <div class="[&amp;_input]:w-full [&amp;_input]:py-2 [&amp;_input]:rounded-xl [&amp;_input]:text-sm">${validate_component(SearchableSelect, "SearchableSelect").$$render(
       $$result,
       {
@@ -259,7 +277,9 @@ const ToothDetailPanel = create_ssr_component(($$result, $$props, $$bindings, sl
       {},
       {}
     )}</div> <div class="space-y-2">${each(t.procedures, (proc, i) => {
-      return `<div class="flex items-center gap-3 p-3 bg-emerald-50/30 rounded-xl border border-emerald-100"><div class="flex-1"><p class="text-xs font-bold text-slate-800 leading-tight">${escape(proc.procedure_display)}</p> <span class="text-[10px] font-mono text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded uppercase mt-1 inline-block">${escape(proc.procedure_code)}</span></div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-18n0ea9"><span class="material-symbols-outlined text-[18px]">close</span></button> </div>`;
+      return `<div class="flex items-center gap-3 p-3 bg-emerald-50/30 rounded-xl border border-emerald-100"><div class="flex-1"><p class="text-xs font-bold text-slate-800 leading-tight">${escape(proc.procedure_display)}</p> <div class="flex items-center gap-2 mt-1.5 flex-wrap"><span class="text-[10px] font-mono text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded uppercase">${escape(proc.procedure_code)}</span> <select class="py-0.5 px-2 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:ring-primary focus:border-primary"${add_attribute("value", proc.status || "completed", 0)}>${each(PROCEDURE_STATUS_OPTIONS, (opt) => {
+        return `<option${add_attribute("value", opt.value, 0)}>${escape(opt.label)}</option>`;
+      })}</select> </div></div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-18n0ea9"><span class="material-symbols-outlined text-[18px]">close</span></button> </div>`;
     })}</div></section></div> <div class="p-5 border-t border-slate-200 bg-slate-50 shrink-0 flex justify-end gap-3"><button class="px-6 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-200 transition-colors" data-svelte-h="svelte-odmc1">Batal</button> <button class="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-primary shadow-md shadow-primary/20 hover:brightness-110 flex items-center gap-2 transition-all" data-svelte-h="svelte-18p9clc"><span class="material-symbols-outlined text-[18px]">save</span> Simpan Gigi</button></div></div>` : ``}`;
   } while (!$$settled);
   return $$rendered;

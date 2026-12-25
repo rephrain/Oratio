@@ -3,6 +3,7 @@ import { d as db, p as patients, c as patientDiseaseHistory, t as terminologyMas
 import { eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import "pdfmake";
+import "../../../../chunks/constants.js";
 import { resolve } from "path";
 resolve("static/fonts");
 function generatePatientProfilePDF(patient, history, allergies, medications) {

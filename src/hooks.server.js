@@ -49,7 +49,7 @@ export async function handle({ event, resolve }) {
 					httpOnly: true,
 					sameSite: 'lax',
 					secure: isProd,
-					maxAge: 15 * 60
+					maxAge: 400 * 24 * 60 * 60
 				});
 
 				if (refreshed.newRefreshToken) {
@@ -58,7 +58,7 @@ export async function handle({ event, resolve }) {
 						httpOnly: true,
 						sameSite: 'strict',
 						secure: isProd,
-						maxAge: 7 * 24 * 60 * 60
+						maxAge: 400 * 24 * 60 * 60
 					});
 				}
 			} catch (err) {

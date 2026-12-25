@@ -4,6 +4,7 @@
     import SearchableSelect from "$lib/components/Forms/SearchableSelect.svelte";
     import RichSelect from "$lib/components/Forms/RichSelect.svelte";
     import {
+        ALLERGY_CATEGORIES,
         ALLERGY_REACTIONS,
         BLOOD_TYPES,
         COUNTRY_CALLING_CODES,
@@ -116,13 +117,22 @@
         { value: "event", label: "Event" },
     ];
 
-    $: provinceOptions = $provinces.map((p) => ({ value: p.code, label: p.name }));
-    $: regencyOptions = $regencies.map((r) => ({ value: r.code, label: r.name }));
+    $: provinceOptions = $provinces.map((p) => ({
+        value: p.code,
+        label: p.name,
+    }));
+    $: regencyOptions = $regencies.map((r) => ({
+        value: r.code,
+        label: r.name,
+    }));
     $: districtOptions = $districts.map((d) => ({
         value: d.code,
         label: d.name,
     }));
-    $: villageOptions = $villages.map((v) => ({ value: v.code, label: v.name }));
+    $: villageOptions = $villages.map((v) => ({
+        value: v.code,
+        label: v.name,
+    }));
 
     const DISEASE_TYPE_OPTIONS = [
         { value: "personal", label: "Pribadi" },
@@ -132,7 +142,11 @@
         value: r.code,
         label: r.display,
     }));
-
+    $: allergyCategoryOptions = ALLERGY_CATEGORIES.map((c) => ({
+        value: c.code,
+        label: c.display,
+        sublabel: c.definition,
+    }));
 
     // ── Snowstorm searches ───────────────────────────────────────────────────
     // All functions now use `filter=` consistently (family was wrongly using `term=`)
@@ -173,7 +187,6 @@
             meta: { display: r.display, system: r.system ?? "SNOMED" },
         }));
     }
-
 
     // Medication: button-triggered search (KFA doesn't auto-suggest)
     let medicationSearchTerm = "";
@@ -267,6 +280,7 @@
             {
                 substance_code: "",
                 substance_display: "",
+                category: "",
                 reaction_code: "",
                 reaction_display: "",
             },
@@ -313,6 +327,22 @@
         const validation = validatePatientForm(form);
         if (!validation.valid) {
             errors = validation.errors;
+            return;
+        }
+
+        if (
+            allergies.some(
+                (a) =>
+                    (a.substance_code ||
+                        a.substance_display ||
+                        a.reaction_code) &&
+                    !a.category,
+            )
+        ) {
+            addToast(
+                "Kategori alergi wajib dipilih untuk setiap alergi",
+                "error",
+            );
             return;
         }
 
@@ -365,7 +395,7 @@
                 const res = await fetch(`/api/patients/${patientId}`);
                 if (res.ok) {
                     const data = await res.json();
-                    
+
                     const p = data.patient;
                     form.nik = p.nik || "";
                     form.nama_lengkap = p.nama_lengkap || "";
@@ -396,7 +426,10 @@
                         } else {
                             if (p.handphone.startsWith("+62")) {
                                 selectedCountryCode = "+62";
-                                inputPhoneNumber = p.handphone.replace(/^\+62/, "");
+                                inputPhoneNumber = p.handphone.replace(
+                                    /^\+62/,
+                                    "",
+                                );
                             } else {
                                 inputPhoneNumber = p.handphone;
                             }
@@ -405,36 +438,56 @@
 
                     if (p.province) {
                         const matchedProv = $provinces.find(
-                            (prov) => prov.name.toLowerCase() === p.province.toLowerCase()
+                            (prov) =>
+                                prov.name.toLowerCase() ===
+                                p.province.toLowerCase(),
                         );
                         if (matchedProv) {
                             selectedProvinceCode = matchedProv.code;
-                            
+
                             loadingRegency.set(true);
                             try {
-                                regencies.set(await fetchRegencies(selectedProvinceCode));
+                                regencies.set(
+                                    await fetchRegencies(selectedProvinceCode),
+                                );
                                 if (p.city) {
                                     const matchedReg = $regencies.find(
-                                        (reg) => reg.name.toLowerCase() === p.city.toLowerCase()
+                                        (reg) =>
+                                            reg.name.toLowerCase() ===
+                                            p.city.toLowerCase(),
                                     );
                                     if (matchedReg) {
                                         selectedRegencyCode = matchedReg.code;
-                                        
+
                                         loadingDistrict.set(true);
                                         try {
-                                            districts.set(await fetchDistricts(selectedRegencyCode));
+                                            districts.set(
+                                                await fetchDistricts(
+                                                    selectedRegencyCode,
+                                                ),
+                                            );
                                             if (p.district) {
-                                                const matchedDist = $districts.find(
-                                                    (dist) => dist.name.toLowerCase() === p.district.toLowerCase()
-                                                );
+                                                const matchedDist =
+                                                    $districts.find(
+                                                        (dist) =>
+                                                            dist.name.toLowerCase() ===
+                                                            p.district.toLowerCase(),
+                                                    );
                                                 if (matchedDist) {
-                                                    selectedDistrictCode = matchedDist.code;
-                                                    
+                                                    selectedDistrictCode =
+                                                        matchedDist.code;
+
                                                     loadingVillage.set(true);
                                                     try {
-                                                        villages.set(await fetchVillages(selectedDistrictCode));
+                                                        villages.set(
+                                                            await fetchVillages(
+                                                                selectedDistrictCode,
+                                                            ),
+                                                        );
                                                     } finally {
-                                                        loadingVillage.set(false);
+                                                        loadingVillage.set(
+                                                            false,
+                                                        );
                                                     }
                                                 }
                                             }
@@ -449,29 +502,30 @@
                         }
                     }
 
-                    diseaseHistory = (data.diseases || []).map(d => ({
+                    diseaseHistory = (data.diseases || []).map((d) => ({
                         type: d.type || "personal",
                         code: d.code || "",
                         display: d.display || "",
                         system: d.system || "SNOMED",
-                        description: d.description || ""
+                        description: d.description || "",
                     }));
 
-                    allergies = (data.allergies || []).map(a => ({
+                    allergies = (data.allergies || []).map((a) => ({
                         substance_code: a.substance_code || "",
                         substance_display: a.substance_display || "",
+                        category: a.category || "",
                         reaction_code: a.reaction_code || "",
-                        reaction_display: a.reaction_display || ""
+                        reaction_display: a.reaction_display || "",
                     }));
 
-                    medications = (data.medications || []).map(m => ({
+                    medications = (data.medications || []).map((m) => ({
                         kfa_code: m.kfa_code || "",
                         product_name: m.product_name || "",
                         dosage_form: m.dosage_form || "",
                         code: m.kfa_code || "",
                         display: m.product_name || "",
                         dosage: m.dosage || "",
-                        note: m.note || ""
+                        note: m.note || "",
                     }));
 
                     validatePhone();
@@ -618,7 +672,8 @@
             Ubah Data Pasien
         </h2>
         <p class="text-slate-500 mt-1">
-            Perbarui formulir pendaftaran pasien untuk memperbarui data identitas pasien.
+            Perbarui formulir pendaftaran pasien untuk memperbarui data
+            identitas pasien.
         </p>
     </div>
 
@@ -641,14 +696,19 @@
                 <div class="col-span-full md:col-span-1">
                     <label
                         class="block text-sm font-semibold text-slate-700 mb-2"
-                        >Patient ID (National ID) <span class="text-xs text-slate-400 font-normal">(Opsional)</span></label
+                        >NIK <span
+                            class="text-xs text-slate-400 font-normal"
+                            >(Opsional, 16 digit jika diisi)</span
+                        ></label
                     >
                     <input
                         class="w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-[#E11D48] focus:border-[#E11D48] transition-all {errors.nik
                             ? 'border-red-500 ring-1 ring-red-500'
                             : ''}"
                         placeholder="16-digit nomor induk"
-                        type="text"
+                        type="password"
+                        inputmode="numeric"
+                        autocomplete="off"
                         bind:value={form.nik}
                         maxlength="16"
                     />
@@ -1138,10 +1198,16 @@
                                     class="material-symbols-outlined text-[#E11D48] text-[16px]"
                                     >check_circle</span
                                 >
-                                <span class="font-medium text-slate-800">{item.display}</span>
+                                <span class="font-medium text-slate-800"
+                                    >{item.display}</span
+                                >
                                 {#if item.type}
-                                    <span class="text-xs text-slate-400 ml-auto px-2 py-1 bg-slate-200 rounded">
-                                        {item.type === "family" ? "Keluarga" : "Pribadi"}
+                                    <span
+                                        class="text-xs text-slate-400 ml-auto px-2 py-1 bg-slate-200 rounded"
+                                    >
+                                        {item.type === "family"
+                                            ? "Keluarga"
+                                            : "Pribadi"}
                                     </span>
                                 {/if}
                                 <button
@@ -1153,7 +1219,9 @@
                                 </button>
                             </div>
                         {:else}
-                            <div class="flex flex-col md:flex-row gap-4 items-center">
+                            <div
+                                class="flex flex-col md:flex-row gap-4 items-center"
+                            >
                                 <div
                                     class="flex-1 w-full min-w-0 [&>div.form-group]:mb-0 [&_input]:w-full [&_input]:h-11 [&_input]:rounded-lg [&_input]:border-slate-200 [&_input]:bg-white [&_input]:focus:ring-[#E11D48] [&_input]:focus:border-[#E11D48] [&_input]:text-sm"
                                 >
@@ -1179,10 +1247,12 @@
                                     class="w-full md:w-auto h-11 px-4 bg-white border border-red-200 text-red-500 hover:bg-red-50 hover:border-red-300 rounded-lg transition-colors shrink-0 flex items-center justify-center gap-2"
                                     on:click={() => removeDiseaseHistory(i)}
                                 >
-                                    <span class="material-symbols-outlined text-[18px]"
+                                    <span
+                                        class="material-symbols-outlined text-[18px]"
                                         >delete</span
                                     >
-                                    <span class="md:hidden text-sm font-semibold"
+                                    <span
+                                        class="md:hidden text-sm font-semibold"
                                         >Hapus</span
                                     >
                                 </button>
@@ -1224,15 +1294,28 @@
                     <div
                         class="flex flex-col gap-3 bg-slate-50 p-4 rounded-lg border border-slate-100"
                     >
-                        {#if item.substance_code && item.reaction_code}
-                            <div class="flex items-center gap-2 text-sm">
+                        {#if item.substance_code && item.category && item.reaction_code}
+                            <div
+                                class="flex items-center gap-2 text-sm flex-wrap"
+                            >
                                 <span
                                     class="material-symbols-outlined text-[#E11D48] text-[16px]"
                                     >check_circle</span
                                 >
-                                <span class="font-medium text-slate-800">{item.substance_display}</span>
+                                <span class="font-medium text-slate-800"
+                                    >{item.substance_display}</span
+                                >
+                                <span
+                                    class="text-xs font-semibold text-[#E11D48] px-2 py-0.5 bg-rose-100 rounded"
+                                >
+                                    {ALLERGY_CATEGORIES.find(
+                                        (c) => c.code === item.category,
+                                    )?.display || item.category}
+                                </span>
                                 {#if item.reaction_display}
-                                    <span class="text-xs text-slate-400 ml-auto px-2 py-1 bg-slate-200 rounded">
+                                    <span
+                                        class="text-xs text-slate-400 ml-auto px-2 py-1 bg-slate-200 rounded"
+                                    >
                                         {item.reaction_display}
                                     </span>
                                 {/if}
@@ -1245,7 +1328,9 @@
                                 </button>
                             </div>
                         {:else}
-                            <div class="flex flex-col md:flex-row gap-4 items-center">
+                            <div
+                                class="flex flex-col md:flex-row gap-4 items-center"
+                            >
                                 <div
                                     class="flex-1 w-full min-w-0 [&>div.form-group]:mb-0 [&_input]:w-full [&_input]:h-11 [&_input]:rounded-lg [&_input]:border-slate-200 [&_input]:bg-white [&_input]:focus:ring-[#E11D48] [&_input]:focus:border-[#E11D48] [&_input]:text-sm"
                                 >
@@ -1257,13 +1342,22 @@
                                             onAllergySelected(i, e.detail)}
                                     />
                                 </div>
+                                <div class="w-full md:w-52 shrink-0">
+                                    <RichSelect
+                                        placeholder="Kategori *"
+                                        options={allergyCategoryOptions}
+                                        bind:value={item.category}
+                                        required
+                                    />
+                                </div>
                                 <div class="w-full md:w-64 shrink-0">
                                     <RichSelect
                                         placeholder="Pilih Reaksi"
                                         options={reactionOptions}
                                         bind:value={item.reaction_code}
                                         on:select={(e) => {
-                                            item.reaction_display = e.detail.label;
+                                            item.reaction_display =
+                                                e.detail.label;
                                         }}
                                     />
                                 </div>
@@ -1272,8 +1366,14 @@
                                     class="w-full md:w-auto h-11 px-4 bg-white border border-red-200 text-red-500 hover:bg-red-50 hover:border-red-300 rounded-lg transition-colors shrink-0 flex items-center justify-center gap-2"
                                     on:click={() => removeAllergy(i)}
                                 >
-                                    <span class="material-symbols-outlined text-[18px]">delete</span>
-                                    <span class="md:hidden text-sm font-semibold">Hapus</span>
+                                    <span
+                                        class="material-symbols-outlined text-[18px]"
+                                        >delete</span
+                                    >
+                                    <span
+                                        class="md:hidden text-sm font-semibold"
+                                        >Hapus</span
+                                    >
                                 </button>
                             </div>
                         {/if}

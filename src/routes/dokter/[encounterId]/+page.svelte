@@ -30,6 +30,9 @@
 		RESTORASI,
 		BAHAN_PROTESA,
 		PROTESA,
+		EDUCATION_CODES,
+		DIAGNOSIS_ROLES,
+		mapUomToOrderableDrugForm,
 	} from "$lib/utils/constants.js";
 	import {
 		formatDate,
@@ -62,6 +65,7 @@
 	let resep = "";
 	let keterangan = "";
 	let tekananDarah = "";
+	let pregnancyStatus = null;
 	let clinicalPhotos = [];
 	let uploadingPhoto = false;
 
@@ -76,6 +80,16 @@
 	let prescriptions = [];
 	// Referrals
 	let referrals = [];
+	// Patient Education (SATUSEHAT Requirement 9)
+	let selectedEducations = [];
+
+	function toggleEducation(key) {
+		if (selectedEducations.includes(key)) {
+			selectedEducations = selectedEducations.filter((k) => k !== key);
+		} else {
+			selectedEducations = [...selectedEducations, key];
+		}
+	}
 	// Odontogram
 	let odontogram = {
 		dentition_type: "Adult",
@@ -95,7 +109,9 @@
 	// Patient context
 	let patientInfo = null;
 	let patientHistory = [];
-	$: filteredHistory = patientHistory.filter(h => h.encounter?.id !== encounterId);
+	$: filteredHistory = patientHistory.filter(
+		(h) => h.encounter?.id !== encounterId,
+	);
 	let patientMedicalBackground = null;
 	let loadingMedical = false;
 	let showSidebar = true;
@@ -125,16 +141,24 @@
 	$: referralDoctorOptions = [
 		{ value: "", label: "Select Doctor" },
 		...doctorsList
-			.filter((doc) => doc.doctor_code !== encounter?.doctor_code)
+			// A referral goes to another doctor; a control visit may be with the same doctor.
+			.filter(
+				(doc) =>
+					newRef.follow_up_type !== "referral" ||
+					doc.doctor_code !== encounter?.doctor_code,
+			)
 			.map((doc) => ({
-			value: doc.doctor_code,
-			label: doc.name,
-			sublabel: doc.doctor_code,
-			meta: {
-				profile_image_url: doc.profile_image_url,
-				is_doctor: true,
-			},
-		})),
+				value: doc.doctor_code,
+				label: doc.name,
+				sublabel:
+					doc.doctor_code === encounter?.doctor_code
+						? `${doc.doctor_code} • Dokter Saat Ini`
+						: doc.doctor_code,
+				meta: {
+					profile_image_url: doc.profile_image_url,
+					is_doctor: true,
+				},
+			})),
 	];
 
 	$: itemOptions = availableItems.map((ai) => ({
@@ -424,7 +448,9 @@
 			const res = await fetch(`/api/encounters/${encounterId}`);
 			if (!res.ok) {
 				const errData = await res.json().catch(() => ({}));
-				throw new Error(errData.error || errData.message || `HTTP ${res.status}`);
+				throw new Error(
+					errData.error || errData.message || `HTTP ${res.status}`,
+				);
 			}
 			const data = await res.json();
 			if (!data || (!data.encounter && !data.id)) {
@@ -438,7 +464,11 @@
 			assessment = data.encounter?.assessment || "";
 			plan = data.encounter?.plan || "";
 			tekananDarah = data.patient_tekanan_darah || "";
+			pregnancyStatus = data.encounter?.pregnancy_status ?? null;
 			prescriptions = data.prescriptions || [];
+			selectedEducations = (data.educations || []).map(
+				(e) => e.education_key,
+			);
 
 			if (data.odontograms?.length > 0) {
 				const grouped = {};
@@ -455,12 +485,14 @@
 								diagnosis_code: diag.icd10_code,
 								diagnosis_display: diag.icd10_display,
 								is_primary: diag.is_primary,
+								diagnosis_role: diag.diagnosis_role || "",
 							})),
 							procedures: (d.all_procedures || []).map(
 								(proc) => ({
 									icd9cm_id: proc.icd9cm_id,
 									procedure_code: proc.icd9cm_code,
 									procedure_display: proc.icd9cm_display,
+									status: proc.status || "completed",
 								}),
 							),
 						};
@@ -500,13 +532,23 @@
 			reasonCategory = data.encounter?.reason_type || "finding";
 			newReasonCode = "";
 			newReasonDisplay = "";
+			soapDiagnoses = (data.soap_diagnoses || []).map((d) => ({
+				...d,
+				diagnosis_role: d.diagnosis_role || "",
+			}));
+			soapProcedures = (data.soap_procedures || []).map((p) => ({
+				...p,
+				status: p.status || "completed",
+			}));
 			clinicalPhotos = data.clinical_photos || [];
 
 			console.log("encounter:", encounter);
 
 			// Load available items for this doctor based on doctor_items relations
 			try {
-				const docId = data.encounter?.doctor_id || data.encounter?.encounter?.doctor_id;
+				const docId =
+					data.encounter?.doctor_id ||
+					data.encounter?.encounter?.doctor_id;
 				if (docId) {
 					const itemsRes = await fetch(
 						`/api/admin/items?doctor_id=${docId}&all=true`,
@@ -526,12 +568,20 @@
 				try {
 					await updateStatus("In Progress");
 				} catch (statusErr) {
-					console.error("Failed to update encounter status to In Progress:", statusErr);
+					console.error(
+						"Failed to update encounter status to In Progress:",
+						statusErr,
+					);
 				}
 			}
 		} catch (err) {
 			console.error("Error loading encounter:", err);
-			addToast(err?.message ? `Gagal memuat data encounter: ${err.message}` : "Gagal memuat data encounter", "error");
+			addToast(
+				err?.message
+					? `Gagal memuat data encounter: ${err.message}`
+					: "Gagal memuat data encounter",
+				"error",
+			);
 		} finally {
 			loading = false;
 		}
@@ -540,35 +590,41 @@
 	async function setupEncounterRealtime() {
 		if (encounterStore) encounterStore.destroy();
 
-		encounterStore = createRealtimeDetail(`/api/encounters/${encounterId}`, {
-			rooms: [`encounter_${encounterId}`],
-			events: {
-				encounter_updated: (current, data) => {
-					if (data.id === encounterId) {
-						// Only reactive update for core fields, avoid resetting form if user is typing
-						return { ...current, encounter: { ...current.encounter, ...data } };
-					}
-					return current;
+		encounterStore = createRealtimeDetail(
+			`/api/encounters/${encounterId}`,
+			{
+				rooms: [`encounter_${encounterId}`],
+				events: {
+					encounter_updated: (current, data) => {
+						if (data.id === encounterId) {
+							// Only reactive update for core fields, avoid resetting form if user is typing
+							return {
+								...current,
+								encounter: { ...current.encounter, ...data },
+							};
+						}
+						return current;
+					},
+					status_changed: (current, data) => {
+						if (current?.encounter) {
+							current.encounter.status = data.status;
+						}
+						return current;
+					},
+					soap_updated: (current, data) => {
+						// We only update if we're not the one who saved?
+						// For now, let's just make it reactive
+						subjective = data.subjective || subjective;
+						objective = data.objective || objective;
+						assessment = data.assessment || assessment;
+						plan = data.plan || plan;
+						return current;
+					},
 				},
-				status_changed: (current, data) => {
-					if (current?.encounter) {
-						current.encounter.status = data.status;
-					}
-					return current;
-				},
-				soap_updated: (current, data) => {
-					// We only update if we're not the one who saved? 
-					// For now, let's just make it reactive
-					subjective = data.subjective || subjective;
-					objective = data.objective || objective;
-					assessment = data.assessment || assessment;
-					plan = data.plan || plan;
-					return current;
-				}
-			}
-		});
+			},
+		);
 
-		encounterStore.subscribe(val => {
+		encounterStore.subscribe((val) => {
 			if (val) {
 				encounter = val;
 			}
@@ -577,7 +633,6 @@
 		// We don't call store.load() because we already have loadEncounter()
 		// which does complex mapping.
 	}
-
 
 	async function loadPatientContext(patientId) {
 		try {
@@ -614,12 +669,31 @@
 	}
 
 	// Prescription management
+	const pregnancyStatusRichOptions = [
+		{ value: "", label: "Belum Ditanyakan" },
+		{ value: "true", label: "Hamil", sublabel: "Pregnant" },
+		{ value: "false", label: "Tidak Hamil", sublabel: "Not pregnant" },
+	];
+	const followUpTypeRichOptions = [
+		{ value: "control", label: "Kontrol", sublabel: "Follow-up" },
+		{ value: "referral", label: "Rujuk Dokter", sublabel: "Referral" },
+	];
+	$: pregnancyStatusStr =
+		pregnancyStatus === null ? "" : pregnancyStatus ? "true" : "false";
+	function toggleAllEducations() {
+		if (selectedEducations.length === EDUCATION_CODES.length) {
+			selectedEducations = [];
+		} else {
+			selectedEducations = EDUCATION_CODES.map((e) => e.key);
+		}
+	}
 	let newRx = {
 		kfa_code: "",
 		product_name: "",
 		dosage_form: "",
 		dosage: "",
 		quantity: 1,
+		quantity_unit: "TAB",
 		instruction: "",
 		merk_type: "known",
 	};
@@ -633,7 +707,12 @@
 			value: r.code,
 			label: r.display,
 			dosage_form: r.dosage_form,
+			uom: r.uom || "",
 		}));
+	}
+
+	function mapUomToUnit(uom, dosageForm = "") {
+		return mapUomToOrderableDrugForm(uom, dosageForm) || "TAB";
 	}
 
 	function addPrescription() {
@@ -653,6 +732,7 @@
 			dosage_form: "",
 			dosage: "",
 			quantity: 1,
+			quantity_unit: "TAB",
 			instruction: "",
 			merk_type: "known",
 		};
@@ -687,9 +767,13 @@
 	// Referral state
 	let showRujukanForm = false;
 	let newRef = {
+		follow_up_type: "control",
 		doctor_code: "",
 		doctor_name: "",
 		referral_date: "",
+		occurrence_date: "",
+		patient_instruction: "",
+		status: "active",
 		note: "",
 	};
 
@@ -698,15 +782,32 @@
 			addToast("Silakan pilih dokter rujukan", "warning");
 			return;
 		}
+		if (
+			newRef.follow_up_type === "referral" &&
+			newRef.doctor_code === encounter?.doctor_code
+		) {
+			addToast("Rujukan harus ke dokter lain", "warning");
+			return;
+		}
+		if (!newRef.referral_date) {
+			addToast("Silakan isi tanggal rujukan / kontrol", "warning");
+			return;
+		}
+		// One date serves as both the referral date and the SATUSEHAT occurrence date.
+		newRef.occurrence_date = newRef.referral_date;
 		const doc = doctorsList.find(
 			(d) => d.doctor_code === newRef.doctor_code,
 		);
 		newRef.doctor_name = doc ? doc.name : "";
 		referrals = [...referrals, { ...newRef }];
 		newRef = {
+			follow_up_type: "control",
 			doctor_code: "",
 			doctor_name: "",
 			referral_date: "",
+			occurrence_date: "",
+			patient_instruction: "",
+			status: "active",
 			note: "",
 		};
 		showRujukanForm = false;
@@ -813,6 +914,90 @@
 		return data.results || [];
 	}
 
+	// SOAP-mode structured diagnoses (ICD-10) & procedures (ICD-9-CM)
+	let soapDiagnoses = [];
+	let soapProcedures = [];
+	const soapDiagnosisRoleOptions = [
+		{ value: "", label: "Role: Auto (konteks klinis)" },
+		...DIAGNOSIS_ROLES.map((r) => ({
+			value: r.code,
+			label: r.code,
+			sublabel: r.display,
+		})),
+	];
+	const soapProcedureStatusOptions = [
+		{ value: "completed", label: "Completed" },
+		{ value: "in-progress", label: "In Progress" },
+		{ value: "preparation", label: "Preparation" },
+		{ value: "not-done", label: "Not Done" },
+		{ value: "entered-in-error", label: "Entered in Error" },
+	];
+
+	function addSoapDiagnosis(detail) {
+		if (!detail?.id && !detail?.value) return;
+		if (
+			soapDiagnoses.some(
+				(d) =>
+					(detail.id && d.icd10_id === detail.id) ||
+					(detail.value && d.diagnosis_code === detail.value),
+			)
+		) {
+			return;
+		}
+		soapDiagnoses = [
+			...soapDiagnoses,
+			{
+				icd10_id: detail.id || null,
+				diagnosis_code: detail.value,
+				diagnosis_display: detail.label,
+				is_primary: soapDiagnoses.length === 0,
+				diagnosis_role: "",
+			},
+		];
+	}
+
+	function setPrimarySoapDiagnosis(idx) {
+		soapDiagnoses = soapDiagnoses.map((d, i) => ({
+			...d,
+			is_primary: i === idx,
+		}));
+	}
+
+	function removeSoapDiagnosis(idx) {
+		const wasPrimary = soapDiagnoses[idx]?.is_primary;
+		const next = soapDiagnoses.filter((_, i) => i !== idx);
+		if (wasPrimary && next.length > 0 && !next.some((d) => d.is_primary)) {
+			next[0] = { ...next[0], is_primary: true };
+		}
+		soapDiagnoses = next;
+	}
+
+	function addSoapProcedure(detail) {
+		if (!detail?.id && !detail?.value) return;
+		if (
+			soapProcedures.some(
+				(p) =>
+					(detail.id && p.icd9cm_id === detail.id) ||
+					(detail.value && p.procedure_code === detail.value),
+			)
+		) {
+			return;
+		}
+		soapProcedures = [
+			...soapProcedures,
+			{
+				icd9cm_id: detail.id || null,
+				procedure_code: detail.value,
+				procedure_display: detail.label,
+				status: "completed",
+			},
+		];
+	}
+
+	function removeSoapProcedure(idx) {
+		soapProcedures = soapProcedures.filter((_, i) => i !== idx);
+	}
+
 	// Odontogram Reset
 	function resetOdontogram() {
 		if (
@@ -900,7 +1085,10 @@
 		// Spread to new object so $: mappedOdontogramData recalculates → ToothDiagram flashes
 		odontogram = { ...odontogram };
 
-		addToast(`Gigi ${updatedTooth.tooth_number} berhasil disimpan`, "success");
+		addToast(
+			`Gigi ${updatedTooth.tooth_number} berhasil disimpan`,
+			"success",
+		);
 	}
 
 	function hasCondition(toothNum) {
@@ -926,6 +1114,16 @@
 
 	// Save form
 	async function saveForm(discharge = false) {
+		if (discharge && encounterItems.length === 0) {
+			addToast(
+				"Minimal 1 Item Tindakan wajib diisi sebelum menyelesaikan encounter.",
+				"warning",
+			);
+			document
+				.getElementById("item-tindakan-section")
+				?.scrollIntoView({ behavior: "smooth", block: "center" });
+			return;
+		}
 		saving = true;
 		try {
 			// Auto-generate structured SOAP text for SOAP_WHO mode
@@ -964,26 +1162,26 @@
 				plan: soapPlan,
 				resep,
 				keterangan,
-				reason_code:
-					formMode === "SOAP_WHO" && newReasonCode
-						? newReasonCode
-						: reasonCode,
-				reason_display:
-					formMode === "SOAP_WHO" && newReasonCode
-						? newReasonDisplay
-						: reasonDisplay,
-				reason_type:
-					formMode === "SOAP_WHO" && newReasonCode
-						? "finding"
-						: reasonCategory,
+				reason_code: newReasonCode ? newReasonCode : reasonCode,
+				reason_display: newReasonCode
+					? newReasonDisplay
+					: reasonDisplay,
+				reason_type: newReasonCode ? "finding" : reasonCategory,
 				tekanan_darah: tekananDarah,
+				...(encounter?.patient_gender === "female"
+					? { pregnancy_status: pregnancyStatus }
+					: {}),
 				prescriptions,
 				referrals,
+				educations: selectedEducations,
 				encounter_items: encounterItems,
 			};
 
 			if (formMode === "SOAP_WHO") {
 				body.odontogram = odontogram;
+			} else {
+				body.soap_diagnoses = soapDiagnoses;
+				body.soap_procedures = soapProcedures;
 			}
 
 			if (discharge) {
@@ -1008,7 +1206,10 @@
 				goto("/dokter");
 			} else {
 				const err = await res.json().catch(() => ({}));
-				addToast(err.error || err.message || "Gagal menyimpan", "error");
+				addToast(
+					err.error || err.message || "Gagal menyimpan",
+					"error",
+				);
 			}
 		} catch {
 			addToast("Terjadi kesalahan", "error");
@@ -1108,16 +1309,16 @@
 
 		// Acquire & heartbeat lock
 		if (encounterId) {
-			fetch('/api/encounters/lock', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ encounterId })
+			fetch("/api/encounters/lock", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ encounterId }),
 			}).catch(() => {});
 			lockHeartbeat = setInterval(() => {
-				fetch('/api/encounters/lock', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ encounterId })
+				fetch("/api/encounters/lock", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ encounterId }),
 				}).catch(() => {});
 			}, 60000);
 		}
@@ -1127,10 +1328,10 @@
 		if (lockHeartbeat) clearInterval(lockHeartbeat);
 		if (encounterStore) encounterStore.destroy();
 		if (encounterId) {
-			fetch('/api/encounters/lock', {
-				method: 'DELETE',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ encounterId })
+			fetch("/api/encounters/lock", {
+				method: "DELETE",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ encounterId }),
 			}).catch(() => {});
 		}
 		if (encounterStore) encounterStore.destroy();
@@ -1205,7 +1406,10 @@
 										target="_blank"
 										class="px-4 py-2 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-[11px] font-bold transition-colors flex items-center gap-2 uppercase tracking-widest"
 									>
-										<span class="material-symbols-outlined text-[16px]">picture_as_pdf</span>
+										<span
+											class="material-symbols-outlined text-[16px]"
+											>picture_as_pdf</span
+										>
 										View PDF Record
 									</a>
 								</div>
@@ -1697,6 +1901,49 @@
 
 				<!-- SOAP Fields -->
 				{#if formMode === "SOAP"}
+					<!-- Keluhan Utama (SNOMED) -->
+					<div
+						class="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm mb-6"
+					>
+						<h3
+							class="text-sm font-bold flex items-center gap-2 text-slate-800 m-0 mb-3"
+						>
+							<span
+								class="material-symbols-outlined text-primary text-[18px]"
+								>search</span
+							>
+							Keluhan Utama (SATUSEHAT)
+						</h3>
+						<div class="max-w-xl">
+							<div
+								class="[&>div.form-group]:mb-0 [&_input]:w-full [&_input]:py-2.5 [&_input]:rounded-xl [&_input]:border-slate-200 [&_input]:bg-slate-50 [&_input]:focus:ring-primary/10 [&_input]:focus:border-primary"
+							>
+								<SearchableSelect
+									placeholder="Cari keluhan utama (SNOMED)..."
+									searchFn={searchClinicalFinding}
+									bind:value={newReasonCode}
+									on:select={(e) => {
+										newReasonDisplay = e.detail.label;
+									}}
+								/>
+							</div>
+							{#if !newReasonCode && reasonDisplay}
+								<p
+									class="mt-2 text-[11px] text-slate-400 font-medium px-1 flex items-center gap-1.5"
+								>
+									<span
+										class="material-symbols-outlined text-xs"
+										>info</span
+									>
+									Current:
+									<span class="text-slate-600 font-bold"
+										>{reasonDisplay} ({reasonCode})</span
+									>
+								</p>
+							{/if}
+						</div>
+					</div>
+
 					<div class="grid grid-cols-2 gap-6 mb-6">
 						<div class="space-y-2">
 							<label
@@ -1753,6 +2000,184 @@
 								bind:value={plan}
 								placeholder="Treatment plan, counseling, follow-up..."
 							></textarea>
+						</div>
+					</div>
+
+					<!-- Coded Condition (ICD-10) & Procedure (ICD-9-CM) for SATUSEHAT -->
+					<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+						<div
+							class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"
+						>
+							<h3
+								class="text-sm font-bold flex items-center gap-2 text-slate-800 m-0"
+							>
+								<span
+									class="material-symbols-outlined text-red-500 text-[18px]"
+									>medical_services</span
+								>
+								Diagnosa / Condition (ICD-10)
+							</h3>
+							<div
+								class="[&>div.form-group]:mb-0 [&_input]:w-full [&_input]:py-2 [&_input]:rounded-xl [&_input]:text-sm"
+							>
+								<SearchableSelect
+									placeholder="Cari Diagnosa ICD-10..."
+									searchFn={(term) =>
+										searchTerminology(term, "ICD-10")}
+									on:select={(e) =>
+										addSoapDiagnosis(e.detail)}
+									value=""
+									label=""
+								/>
+							</div>
+							<div class="space-y-2">
+								{#each soapDiagnoses as diag, idx}
+									<div
+										class="flex items-start gap-2.5 p-3 bg-red-50/40 rounded-xl border border-red-100"
+									>
+										<button
+											type="button"
+											on:click={() =>
+												setPrimarySoapDiagnosis(idx)}
+											title="Jadikan Diagnosa Utama"
+											class="mt-0.5 text-slate-400 hover:text-red-500"
+										>
+											<span
+												class="material-symbols-outlined text-[18px] {diag.is_primary
+													? 'text-red-500'
+													: ''}"
+											>
+												{diag.is_primary
+													? "radio_button_checked"
+													: "radio_button_unchecked"}
+											</span>
+										</button>
+										<div class="flex-1 min-w-0">
+											<p
+												class="text-xs font-bold text-slate-800 leading-tight"
+											>
+												{diag.diagnosis_display}
+											</p>
+											<div
+												class="flex items-center gap-2 mt-1 flex-wrap"
+											>
+												<span
+													class="text-[10px] font-mono text-red-600 bg-red-100 px-1.5 py-0.5 rounded uppercase"
+													>{diag.diagnosis_code}</span
+												>
+												{#if diag.is_primary}
+													<span
+														class="text-[10px] font-black text-red-500 uppercase tracking-widest"
+														>Primary</span
+													>
+												{/if}
+											</div>
+											<div class="mt-2">
+												<RichSelect
+													wrapperClass=""
+													value={diag.diagnosis_role ||
+														""}
+													options={soapDiagnosisRoleOptions}
+													placeholder="Role: Auto (konteks klinis)"
+													on:select={(e) => {
+														diag.diagnosis_role =
+															e.detail.value;
+														soapDiagnoses =
+															soapDiagnoses;
+													}}
+												/>
+											</div>
+										</div>
+										<button
+											type="button"
+											class="text-slate-400 hover:text-red-500"
+											on:click={() =>
+												removeSoapDiagnosis(idx)}
+										>
+											<span
+												class="material-symbols-outlined text-[18px]"
+												>close</span
+											>
+										</button>
+									</div>
+								{/each}
+							</div>
+						</div>
+
+						<div
+							class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"
+						>
+							<h3
+								class="text-sm font-bold flex items-center gap-2 text-slate-800 m-0"
+							>
+								<span
+									class="material-symbols-outlined text-emerald-600 text-[18px]"
+									>healing</span
+								>
+								Tindakan / Procedure (ICD-9-CM)
+							</h3>
+							<div
+								class="[&>div.form-group]:mb-0 [&_input]:w-full [&_input]:py-2 [&_input]:rounded-xl [&_input]:text-sm"
+							>
+								<SearchableSelect
+									placeholder="Cari Tindakan ICD-9-CM..."
+									searchFn={(term) =>
+										searchTerminology(term, "ICD-9-CM")}
+									on:select={(e) =>
+										addSoapProcedure(e.detail)}
+									value=""
+									label=""
+								/>
+							</div>
+							<div class="space-y-2">
+								{#each soapProcedures as proc, idx}
+									<div
+										class="flex items-center gap-2.5 p-3 bg-emerald-50/40 rounded-xl border border-emerald-100"
+									>
+										<div class="flex-1 min-w-0">
+											<p
+												class="text-xs font-bold text-slate-800 leading-tight"
+											>
+												{proc.procedure_display}
+											</p>
+											<div
+												class="flex items-center gap-2 mt-1.5 flex-wrap"
+											>
+												<span
+													class="text-[10px] font-mono text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded uppercase"
+													>{proc.procedure_code}</span
+												>
+												<div class="min-w-[140px]">
+													<RichSelect
+														wrapperClass=""
+														value={proc.status ||
+															"completed"}
+														options={soapProcedureStatusOptions}
+														placeholder="Status"
+														on:select={(e) => {
+															proc.status =
+																e.detail.value;
+															soapProcedures =
+																soapProcedures;
+														}}
+													/>
+												</div>
+											</div>
+										</div>
+										<button
+											type="button"
+											class="text-slate-400 hover:text-red-500"
+											on:click={() =>
+												removeSoapProcedure(idx)}
+										>
+											<span
+												class="material-symbols-outlined text-[18px]"
+												>close</span
+											>
+										</button>
+									</div>
+								{/each}
+							</div>
 						</div>
 					</div>
 				{/if}
@@ -2230,6 +2655,15 @@
 										newRx.product_name = e.detail.label;
 										newRx.dosage_form =
 											e.detail.dosage_form || "";
+										if (
+											e.detail.uom ||
+											e.detail.dosage_form
+										) {
+											newRx.quantity_unit = mapUomToUnit(
+												e.detail.uom,
+												e.detail.dosage_form,
+											);
+										}
 									}}
 								/>
 							</div>
@@ -2261,13 +2695,23 @@
 							>
 								<label
 									class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block px-1"
-									>Quantity</label
+									>Qty</label
 								>
-								<input
-									class="w-full py-3 rounded-2xl border-slate-200 bg-white/80 backdrop-blur-sm text-sm font-bold text-center focus:ring-primary focus:border-primary shadow-sm"
-									type="number"
-									bind:value={newRx.quantity}
-								/>
+								<div class="relative flex items-center">
+									<input
+										class="w-full py-3 pl-4 pr-14 rounded-2xl border-slate-200 bg-white/80 backdrop-blur-sm text-sm font-bold text-center focus:ring-primary focus:border-primary shadow-sm"
+										type="number"
+										min="1"
+										bind:value={newRx.quantity}
+									/>
+									{#if newRx.quantity_unit}
+										<span
+											class="absolute right-3 px-2 py-0.5 bg-slate-100 rounded-lg text-[10px] font-bold text-slate-500 border border-slate-200 pointer-events-none"
+										>
+											{newRx.quantity_unit}
+										</span>
+									{/if}
+								</div>
 							</div>
 						</div>
 
@@ -2358,6 +2802,7 @@
 												<span
 													class="text-xs font-bold text-slate-600"
 													>{rx.quantity}
+													{rx.quantity_unit || ""}
 													<span
 														class="text-slate-400 font-medium"
 														>{rx.dosage_form}</span
@@ -2454,6 +2899,120 @@
 							placeholder="Catatan tambahan..."
 						></textarea>
 					</div>
+					{#if encounter?.patient_gender === "female"}
+						<div class="mt-4 pt-4 border-t border-primary/10">
+							<label
+								class="text-xs font-bold text-slate-500 mb-1.5 block"
+								>Status Kehamilan Kunjungan (SATUSEHAT)</label
+							>
+							<div class="w-full md:w-72">
+								<RichSelect
+									wrapperClass=""
+									value={pregnancyStatusStr}
+									options={pregnancyStatusRichOptions}
+									placeholder="Pilih status kehamilan..."
+									on:select={(e) => {
+										const v = e.detail.value;
+										pregnancyStatus =
+											v === "" ? null : v === "true";
+									}}
+								/>
+							</div>
+						</div>
+					{/if}
+				</section>
+
+				<!-- Edukasi Pasien -->
+				<section
+					class="bg-primary/5 rounded-2xl p-6 border border-primary/10 mb-6"
+				>
+					<div
+						class="flex flex-wrap items-center justify-between gap-3 mb-4"
+					>
+						<div>
+							<h3
+								class="text-base font-bold flex items-center gap-2 text-slate-800"
+							>
+								<span
+									class="material-symbols-outlined text-primary"
+									>school</span
+								>
+								Edukasi Pasien
+							</h3>
+							<p class="text-xs text-slate-500 mt-0.5">
+								Pilih topik edukasi yang telah disampaikan
+								kepada pasien
+							</p>
+						</div>
+						<div class="flex items-center gap-2">
+							<span
+								class="text-xs font-bold px-2.5 py-1 rounded-full {selectedEducations.length >
+								0
+									? 'bg-primary/15 text-primary'
+									: 'bg-slate-200/70 text-slate-500'}"
+							>
+								{selectedEducations.length}/{EDUCATION_CODES.length}
+								Dipilih
+							</span>
+							<button
+								type="button"
+								on:click={toggleAllEducations}
+								class="text-xs font-semibold px-3 py-1.5 rounded-xl border border-primary/20 bg-white text-primary hover:bg-primary/10 transition-colors"
+							>
+								{selectedEducations.length ===
+								EDUCATION_CODES.length
+									? "Hapus Semua"
+									: "Pilih Semua"}
+							</button>
+						</div>
+					</div>
+					<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+						{#each EDUCATION_CODES as edu}
+							{@const checked = selectedEducations.includes(
+								edu.key,
+							)}
+							<button
+								type="button"
+								on:click={() => toggleEducation(edu.key)}
+								class="text-left flex items-start gap-3 p-3.5 rounded-xl border transition-all {checked
+									? 'bg-white border-primary shadow-sm ring-1 ring-primary/20'
+									: 'bg-white/70 border-slate-200 hover:border-primary/40 hover:bg-white'}"
+							>
+								<div
+									class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors {checked
+										? 'bg-primary text-white'
+										: 'bg-slate-100 text-slate-500'}"
+								>
+									<span
+										class="material-symbols-outlined text-[20px]"
+									>
+										{edu.icon || "school"}
+									</span>
+								</div>
+								<div class="flex-1 min-w-0">
+									<span
+										class="font-semibold text-sm text-slate-800 block leading-snug"
+									>
+										{edu.title || edu.label}
+									</span>
+									<span
+										class="text-xs text-slate-500 block mt-0.5 leading-relaxed"
+									>
+										{edu.description || edu.display}
+									</span>
+								</div>
+								<span
+									class="material-symbols-outlined text-[20px] shrink-0 mt-0.5 {checked
+										? 'text-primary'
+										: 'text-slate-300'}"
+								>
+									{checked
+										? "check_circle"
+										: "radio_button_unchecked"}
+								</span>
+							</button>
+						{/each}
+					</div>
 				</section>
 
 				<!-- Referrals -->
@@ -2482,8 +3041,31 @@
 					</div>
 					{#if showRujukanForm}
 						<div
-							class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4 items-end bg-white p-4 rounded-xl border border-slate-200 shadow-sm"
+							class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 items-end bg-white p-4 rounded-xl border border-slate-200 shadow-sm"
 						>
+							<div>
+								<label
+									class="text-xs font-bold text-slate-500 mb-1 block"
+									>Tipe Tindak Lanjut</label
+								>
+								<RichSelect
+									wrapperClass=""
+									value={newRef.follow_up_type}
+									options={followUpTypeRichOptions}
+									placeholder="Pilih tipe..."
+									on:select={(e) => {
+										newRef.follow_up_type = e.detail.value;
+										if (
+											newRef.follow_up_type ===
+												"referral" &&
+											newRef.doctor_code ===
+												encounter?.doctor_code
+										) {
+											newRef.doctor_code = "";
+										}
+									}}
+								/>
+							</div>
 							<div>
 								<label
 									class="text-xs font-bold text-slate-500 mb-1 block"
@@ -2498,7 +3080,9 @@
 							<div>
 								<label
 									class="text-xs font-bold text-slate-500 mb-1 block"
-									>Tanggal Berakhir</label
+									>{newRef.follow_up_type === "referral"
+										? "Tanggal Rujukan"
+										: "Tanggal Kontrol"}</label
 								>
 								<input
 									type="date"
@@ -2506,7 +3090,18 @@
 									bind:value={newRef.referral_date}
 								/>
 							</div>
-							<div class="md:col-span-2 flex gap-3">
+							<div class="md:col-span-3">
+								<label
+									class="text-xs font-bold text-slate-500 mb-1 block"
+									>Instruksi Pasien</label
+								>
+								<input
+									class="w-full rounded-xl border-slate-200 text-sm focus:ring-primary focus:border-primary bg-slate-50/50"
+									bind:value={newRef.patient_instruction}
+									placeholder="Contoh: Kontrol 1 minggu lagi untuk evaluasi tambalan..."
+								/>
+							</div>
+							<div class="md:col-span-3 flex gap-3">
 								<div class="flex-1">
 									<label
 										class="text-xs font-bold text-slate-500 mb-1 block"
@@ -2529,9 +3124,13 @@
 										on:click={() => {
 											showRujukanForm = false;
 											newRef = {
+												follow_up_type: "control",
 												doctor_code: "",
 												doctor_name: "",
 												referral_date: "",
+												occurrence_date: "",
+												patient_instruction: "",
+												status: "active",
 												note: "",
 											};
 										}}
@@ -2603,20 +3202,30 @@
 				<section
 					class="bg-primary/5 rounded-2xl p-6 border border-primary/10 mb-6"
 				>
-					<div class="flex items-center justify-between mb-4">
-						<h3 class="text-base font-bold flex items-center gap-2 text-slate-800">
+					<div
+						id="item-tindakan-section"
+						class="flex items-center justify-between mb-4"
+					>
+						<h3
+							class="text-base font-bold flex items-center gap-2 text-slate-800"
+						>
 							<span class="material-symbols-outlined text-primary"
 								>shopping_cart</span
 							>
-							Item Tindakan
+							Item Tindakan <span class="text-red-500">*</span>
 						</h3>
+						<span class="text-xs font-semibold text-slate-400"
+							>Wajib minimal 1 item</span
+						>
 					</div>
 
 					<!-- Form Input Row -->
 					<div
 						class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end p-4 mb-4 bg-white rounded-2xl border border-slate-200 shadow-sm"
 					>
-						<div class="md:col-span-5 [&>div.form-group]:mb-0 [&_input]:w-full [&_input]:py-2.5 [&_input]:rounded-xl [&_input]:border-slate-200 [&_input]:bg-slate-50/50 [&_input]:focus:ring-primary/10 [&_input]:focus:border-primary">
+						<div
+							class="md:col-span-5 [&>div.form-group]:mb-0 [&_input]:w-full [&_input]:py-2.5 [&_input]:rounded-xl [&_input]:border-slate-200 [&_input]:bg-slate-50/50 [&_input]:focus:ring-primary/10 [&_input]:focus:border-primary"
+						>
 							<label
 								class="text-xs font-bold text-slate-500 mb-1 block"
 								>Cari & Pilih Item</label
@@ -2665,7 +3274,9 @@
 								>
 								<input
 									class="w-full rounded-xl border-slate-200 bg-slate-100/70 text-sm font-bold text-primary truncate"
-									value={newItem.subtotal?.toLocaleString("id-ID") || 0}
+									value={newItem.subtotal?.toLocaleString(
+										"id-ID",
+									) || 0}
 									disabled
 								/>
 							</div>
@@ -2689,7 +3300,9 @@
 							<div
 								class="flex flex-col sm:flex-row sm:items-center gap-4 p-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:border-primary/20 transition-all"
 							>
-								<div class="flex items-center gap-3 flex-1 min-w-0">
+								<div
+									class="flex items-center gap-3 flex-1 min-w-0"
+								>
 									<div
 										class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"
 									>
@@ -2699,46 +3312,76 @@
 										>
 									</div>
 									<div class="min-w-0 flex-1">
-										<p class="text-sm font-bold text-slate-800 truncate">
+										<p
+											class="text-sm font-bold text-slate-800 truncate"
+										>
 											{item.item_name || "Item Tindakan"}
 										</p>
 										<p class="text-xs text-slate-400">
-											Harga Master: Rp {(availableItems.find(ai => ai.id === item.item_id)?.price || item.price_at_time || 0).toLocaleString("id-ID")}
+											Harga Master: Rp {(
+												availableItems.find(
+													(ai) =>
+														ai.id === item.item_id,
+												)?.price ||
+												item.price_at_time ||
+												0
+											).toLocaleString("id-ID")}
 										</p>
 									</div>
 								</div>
 
 								<div class="flex items-center gap-4 flex-wrap">
 									<div class="flex items-center gap-1.5">
-										<span class="text-xs text-slate-400 font-medium">Qty:</span>
+										<span
+											class="text-xs text-slate-400 font-medium"
+											>Qty:</span
+										>
 										<input
 											type="number"
 											min="1"
 											class="w-16 py-1 px-2 text-xs rounded-lg border-slate-200 focus:ring-primary focus:border-primary text-center font-bold"
 											bind:value={item.quantity}
 											on:input={() => {
-												item.subtotal = (item.quantity || 1) * (item.price_at_time || 0);
-												encounterItems = [...encounterItems];
+												item.subtotal =
+													(item.quantity || 1) *
+													(item.price_at_time || 0);
+												encounterItems = [
+													...encounterItems,
+												];
 											}}
 										/>
 									</div>
 									<div class="flex items-center gap-1.5">
-										<span class="text-xs text-slate-400 font-medium">Harga:</span>
+										<span
+											class="text-xs text-slate-400 font-medium"
+											>Harga:</span
+										>
 										<input
 											type="number"
 											min="0"
 											class="w-28 py-1 px-2 text-xs rounded-lg border-slate-200 focus:ring-primary focus:border-primary text-right font-bold text-slate-700"
 											bind:value={item.price_at_time}
 											on:input={() => {
-												item.subtotal = (item.quantity || 1) * (item.price_at_time || 0);
-												encounterItems = [...encounterItems];
+												item.subtotal =
+													(item.quantity || 1) *
+													(item.price_at_time || 0);
+												encounterItems = [
+													...encounterItems,
+												];
 											}}
 										/>
 									</div>
 									<div class="text-right min-w-[100px]">
-										<span class="text-[10px] text-slate-400 block uppercase font-semibold">Subtotal</span>
-										<strong class="text-xs text-primary font-bold">
-											Rp {(item.subtotal || 0).toLocaleString("id-ID")}
+										<span
+											class="text-[10px] text-slate-400 block uppercase font-semibold"
+											>Subtotal</span
+										>
+										<strong
+											class="text-xs text-primary font-bold"
+										>
+											Rp {(
+												item.subtotal || 0
+											).toLocaleString("id-ID")}
 										</strong>
 									</div>
 									<button
@@ -2747,7 +3390,8 @@
 										on:click={() => removeEncounterItem(i)}
 										title="Hapus Item"
 									>
-										<span class="material-symbols-outlined text-[20px]"
+										<span
+											class="material-symbols-outlined text-[20px]"
 											>delete</span
 										>
 									</button>
@@ -2937,12 +3581,20 @@
 				</div>
 
 				<!-- End of Sections -->
-				<div class="mt-8 pt-6 border-t border-slate-100 flex justify-end gap-3">
+				<div
+					class="mt-8 pt-6 border-t border-slate-100 flex justify-end gap-3"
+				>
 					<button
 						class="px-8 py-3 bg-white text-slate-700 border border-slate-200 rounded-xl text-base font-bold hover:bg-slate-50 hover:text-primary hover:border-primary transition-all flex items-center gap-2 shadow-sm"
-						on:click={() => window.open(`/api/encounters/${encounterId}/pdf`, "_blank")}
+						on:click={() =>
+							window.open(
+								`/api/encounters/${encounterId}/pdf`,
+								"_blank",
+							)}
 					>
-						<span class="material-symbols-outlined text-[20px]">print</span>
+						<span class="material-symbols-outlined text-[20px]"
+							>print</span
+						>
 						Cetak & Lihat PDF
 					</button>
 

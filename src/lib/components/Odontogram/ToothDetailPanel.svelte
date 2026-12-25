@@ -2,7 +2,40 @@
 	import { createEventDispatcher } from 'svelte';
 	import SingleToothMap from './SingleToothMap.svelte';
 	import SearchableSelect from '../Forms/SearchableSelect.svelte';
-	import { KEADAAN, BAHAN_RESTORASI, RESTORASI, BAHAN_PROTESA, PROTESA } from '$lib/utils/constants.js';
+	import RichSelect from '../Forms/RichSelect.svelte';
+	import { KEADAAN, BAHAN_RESTORASI, RESTORASI, BAHAN_PROTESA, PROTESA, DIAGNOSIS_ROLES } from '$lib/utils/constants.js';
+
+	const PROCEDURE_STATUS_OPTIONS = [
+		{ value: 'completed', label: 'Completed' },
+		{ value: 'in-progress', label: 'In Progress' },
+		{ value: 'preparation', label: 'Preparation' },
+		{ value: 'not-done', label: 'Not Done' },
+		{ value: 'entered-in-error', label: 'Entered in Error' }
+	];
+	const keadaanOptions = [
+		{ value: '', label: '-- Pilih Keadaan --' },
+		...KEADAAN.map((k) => ({ value: k.key, label: k.label }))
+	];
+	const protesaOptions = [
+		{ value: '', label: '-- Tidak Ada --' },
+		...PROTESA.map((k) => ({ value: k.key, label: k.label }))
+	];
+	const bahanProtesaOptions = [
+		{ value: '', label: '-- Tidak Ada --' },
+		...BAHAN_PROTESA.map((k) => ({ value: k.key, label: k.label }))
+	];
+	const restorasiOptions = [
+		{ value: '', label: '-- Pilih Jenis --' },
+		...RESTORASI.map((r) => ({ value: r.key, label: r.label }))
+	];
+	const bahanRestorasiOptions = [
+		{ value: '', label: '-- Pilih Bahan --' },
+		...BAHAN_RESTORASI.map((r) => ({ value: r.key, label: r.label }))
+	];
+	const diagnosisRoleOptions = [
+		{ value: '', label: 'Role: Auto (konteks klinis)' },
+		...DIAGNOSIS_ROLES.map((role) => ({ value: role.code, label: role.code, sublabel: role.display }))
+	];
 
 	export let show = false;
 	export let initialData = {}; // Expecting { tooth_number, keadaan, protesa, bahan_protesa, surfaces:[], diagnoses:[], procedures:[] }
@@ -78,8 +111,8 @@
 
 	let isTerminal = false;
 
-	function handleKeadaanChange(e) {
-		t.keadaan = e.target.value;
+	function handleKeadaanChange(val) {
+		t.keadaan = val;
 		isTerminal = ['mis', 'rrx'].includes(t.keadaan);
 		if (isTerminal) {
 			t.restorations = [];
@@ -127,14 +160,14 @@
 		t = t;
 	}
 
-	function handleProtesaChange(e) {
-		t.protesa = e.target.value;
+	function handleProtesaChange(val) {
+		t.protesa = val;
 		if (!t.protesa) t.bahan_protesa = '';
 		t = t;
 	}
 
-	function handleBahanProtesaChange(e) {
-		t.bahan_protesa = e.target.value;
+	function handleBahanProtesaChange(val) {
+		t.bahan_protesa = val;
 		t = t;
 	}
 
@@ -169,7 +202,8 @@
 				icd10_id: detail.id,
 				diagnosis_code: detail.value,
 				diagnosis_display: detail.label,
-				is_primary: isFirst
+				is_primary: isFirst,
+				diagnosis_role: ''
 			}];
 		}
 	}
@@ -188,7 +222,8 @@
 			t.procedures = [...t.procedures, {
 				icd9cm_id: detail.id,
 				procedure_code: detail.value,
-				procedure_display: detail.label
+				procedure_display: detail.label,
+				status: 'completed'
 			}];
 		}
 	}
@@ -225,31 +260,35 @@
 				<div class="space-y-4">
 					<div>
 						<label class="text-sm font-bold text-slate-700 block mb-1">Keadaan (Kondisi Utama)</label>
-						<select class="w-full rounded-xl border-slate-200 text-sm focus:border-primary shadow-sm {isTerminal ? 'bg-red-50 text-red-700 border-red-200 font-bold' : ''}" value={t.keadaan} on:change={handleKeadaanChange}>
-							<option value="">-- Pilih Keadaan --</option>
-							{#each KEADAAN as k}
-								<option value={k.key}>{k.label}</option>
-							{/each}
-						</select>
+						<RichSelect
+							wrapperClass=""
+							value={t.keadaan || ''}
+							options={keadaanOptions}
+							placeholder="-- Pilih Keadaan --"
+							on:select={(e) => handleKeadaanChange(e.detail.value)}
+						/>
 					</div>
 					<div class="grid grid-cols-2 gap-4">
 						<div>
 							<label class="text-sm font-bold text-slate-700 block mb-1">Protesa {t.protesa ? '✓' : ''}</label>
-							<select class="w-full rounded-xl border-slate-200 text-sm focus:border-primary shadow-sm" value={t.protesa} on:change={handleProtesaChange}>
-								<option value="">-- Tidak Ada --</option>
-								{#each PROTESA as k}
-									<option value={k.key}>{k.label}</option>
-								{/each}
-							</select>
+							<RichSelect
+								wrapperClass=""
+								value={t.protesa || ''}
+								options={protesaOptions}
+								placeholder="-- Tidak Ada --"
+								on:select={(e) => handleProtesaChange(e.detail.value)}
+							/>
 						</div>
 						<div>
 							<label class="text-sm font-bold text-slate-700 block mb-1">Bahan Protesa</label>
-							<select class="w-full rounded-xl border-slate-200 text-sm focus:border-primary shadow-sm disabled:bg-slate-100 disabled:text-slate-400" value={t.bahan_protesa} on:change={handleBahanProtesaChange} disabled={!t.protesa}>
-								<option value="">-- Tidak Ada --</option>
-								{#each BAHAN_PROTESA as k}
-									<option value={k.key}>{k.label}</option>
-								{/each}
-							</select>
+							<RichSelect
+								wrapperClass=""
+								value={t.bahan_protesa || ''}
+								options={bahanProtesaOptions}
+								placeholder="-- Tidak Ada --"
+								disabled={!t.protesa}
+								on:select={(e) => handleBahanProtesaChange(e.detail.value)}
+							/>
 						</div>
 					</div>
 				</div>
@@ -281,21 +320,24 @@
 									<div class="space-y-3">
 										<div>
 											<label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Jenis Restorasi</label>
-											<select class="w-full text-sm rounded-lg border-indigo-200 focus:border-primary shadow-sm bg-white" value={rest.restorasi} on:change={(e) => handleRestorasiChange(i, e.target.value)}>
-												<option value="">-- Pilih Jenis --</option>
-												{#each RESTORASI as r}
-													<option value={r.key}>{r.label}</option>
-												{/each}
-											</select>
+											<RichSelect
+												wrapperClass=""
+												value={rest.restorasi || ''}
+												options={restorasiOptions}
+												placeholder="-- Pilih Jenis --"
+												on:select={(e) => handleRestorasiChange(i, e.detail.value)}
+											/>
 										</div>
 										<div>
 											<label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Bahan Restorasi</label>
-											<select class="w-full text-sm rounded-lg border-indigo-200 focus:border-primary shadow-sm bg-white disabled:opacity-60" value={rest.bahan_restorasi} on:change={(e) => handleBahanRestorasiChange(i, e.target.value)} disabled={!rest.restorasi}>
-												<option value="">-- Pilih Bahan --</option>
-												{#each BAHAN_RESTORASI as r}
-													<option value={r.key}>{r.label}</option>
-												{/each}
-											</select>
+											<RichSelect
+												wrapperClass=""
+												value={rest.bahan_restorasi || ''}
+												options={bahanRestorasiOptions}
+												placeholder="-- Pilih Bahan --"
+												disabled={!rest.restorasi}
+												on:select={(e) => handleBahanRestorasiChange(i, e.detail.value)}
+											/>
 										</div>
 									</div>
 
@@ -344,11 +386,20 @@
 							</div>
 							<div class="flex-1">
 								<p class="text-xs font-bold text-slate-800 leading-tight">{diag.diagnosis_display}</p>
-								<div class="flex items-center gap-2 mt-1">
+								<div class="flex items-center gap-2 mt-1 flex-wrap">
 									<span class="text-[10px] font-mono text-red-600 bg-red-100 px-1.5 py-0.5 rounded uppercase">{diag.diagnosis_code}</span>
 									{#if diag.is_primary}
 										<span class="text-[10px] font-black text-red-500 uppercase tracking-widest">Primary</span>
 									{/if}
+								</div>
+								<div class="mt-2">
+									<RichSelect
+										wrapperClass=""
+										value={diag.diagnosis_role || ''}
+										options={diagnosisRoleOptions}
+										placeholder="Role: Auto (konteks klinis)"
+										on:select={(e) => { diag.diagnosis_role = e.detail.value; }}
+									/>
 								</div>
 							</div>
 							<button class="text-slate-400 hover:text-red-500" on:click={() => removeDiag(i)}><span class="material-symbols-outlined text-[18px]">close</span></button>
@@ -374,7 +425,18 @@
 						<div class="flex items-center gap-3 p-3 bg-emerald-50/30 rounded-xl border border-emerald-100">
 							<div class="flex-1">
 								<p class="text-xs font-bold text-slate-800 leading-tight">{proc.procedure_display}</p>
-								<span class="text-[10px] font-mono text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded uppercase mt-1 inline-block">{proc.procedure_code}</span>
+								<div class="flex items-center gap-2 mt-1.5 flex-wrap">
+									<span class="text-[10px] font-mono text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded uppercase">{proc.procedure_code}</span>
+									<div class="min-w-[140px]">
+										<RichSelect
+											wrapperClass=""
+											value={proc.status || 'completed'}
+											options={PROCEDURE_STATUS_OPTIONS}
+											placeholder="Status"
+											on:select={(e) => { proc.status = e.detail.value; }}
+										/>
+									</div>
+								</div>
 							</div>
 							<button class="text-slate-400 hover:text-red-500" on:click={() => removeProc(i)}><span class="material-symbols-outlined text-[18px]">close</span></button>
 						</div>

@@ -8,6 +8,10 @@ import fs from 'fs';
 import path from 'path';
 import { emitPatientEvent } from '$lib/server/realtime/realtimeService.js';
 import { getOrCreateTerminology } from '$lib/server/db/terminology.js';
+import { ALLERGY_CATEGORIES } from '$lib/utils/constants.js';
+import { validateNIK } from '$lib/utils/validators.js';
+
+const VALID_ALLERGY_CATEGORIES = new Set(ALLERGY_CATEGORIES.map((c) => c.code));
 
 // GET /api/patients - list/search
 export async function GET({ url }) {
@@ -44,6 +48,16 @@ export async function GET({ url }) {
 // POST /api/patients - create
 export async function POST({ request, locals }) {
 	const body = await request.json();
+	const nik = String(body.nik || '').trim();
+	if (nik && !validateNIK(nik)) return json({ error: 'NIK harus 16 digit' }, { status: 400 });
+
+	if (Array.isArray(body.allergies)) {
+		for (const a of body.allergies) {
+			if ((a.substance_code || a.substance_display) && !VALID_ALLERGY_CATEGORIES.has(a.category)) {
+				return json({ error: 'Kategori alergi wajib dipilih (Food, Medication, Environment, atau Biologic)' }, { status: 400 });
+			}
+		}
+	}
 
 	// Generate next patient ID using numeric MAX to prevent primary key collision
 	const [{ maxNum }] = await db.select({
@@ -67,7 +81,7 @@ export async function POST({ request, locals }) {
 
 	const [patient] = await db.insert(patients).values({
 		id: newId,
-		nik: body.nik && body.nik.trim() ? body.nik.trim() : null,
+		nik: nik || null,
 		nama_lengkap: body.nama_lengkap,
 		birth_date: body.birth_date,
 		birthplace: body.birthplace,
@@ -120,8 +134,10 @@ export async function POST({ request, locals }) {
 			await db.insert(patientAllergy).values({
 				patient_id: newId,
 				substance_id: substanceId,
+				category: a.category,
 				reaction: a.reaction_code || null,
-				reaction_display: a.reaction_display || null
+				reaction_display: a.reaction_display || null,
+				recorded_by: locals?.user?.id || null
 			});
 		}
 	}
@@ -200,7 +216,7 @@ export async function POST({ request, locals }) {
 		console.log(`[PDF] Patient profile PDF generated: ${filePath}`);
 	} catch (pdfErr) {
 		// Non-blocking: log error but don't fail the patient creation
-		console.error('[PDF] Failed to generate patient profile PDF:', pdfErr);
+		console.error('[PDF] Failed to generate patient profile PDF');
 	}
 
 

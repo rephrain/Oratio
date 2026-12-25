@@ -15,11 +15,20 @@
 	let reasonType = "finding";
 	let chiefComplaintCode = "";
 	let chiefComplaintDisplay = "";
+	let sendToSatusehat = false;
 	let patientMedicalBackground = null;
 	let loadingMedical = false;
 
 	$: activeDoctorsCount = doctors.filter((d) => d.has_active_shift).length;
 
+	$: hasNik = Boolean(
+		selectedPatient?.nik && String(selectedPatient.nik).trim().length > 0
+	);
+
+	$: if (!hasNik && sendToSatusehat) {
+		sendToSatusehat = false;
+	}
+	
 	$: personalDiseases =
 		patientMedicalBackground?.diseases?.filter(
 			(d) => d.type === "personal",
@@ -74,8 +83,27 @@
 		return age;
 	}
 
-	// ── Doctors ──────────────────────────────────────────────────────────────
+	// ── Doctors & Locations ──────────────────────────────────────────────────
 	let doctorOptions = [];
+	let locationId = "";
+	let locationOptions = [];
+	async function loadLocations() {
+		try {
+			const res = await fetch(`/api/locations`);
+			const data = await res.json();
+			const locs = data.locations || [];
+			locationOptions = locs.map((l) => ({
+				value: l.id,
+				label: l.name,
+				sublabel: l.code,
+			}));
+			if (locationOptions.length === 1 && !locationId) {
+				locationId = locationOptions[0].value;
+			}
+		} catch (err) {
+			console.error("Failed to load locations:", err);
+		}
+	}
 	const REASON_OPTIONS = [
 		{ value: "finding", label: "Finding (Clinical Finding)" },
 		{ value: "procedure", label: "Procedure" },
@@ -143,6 +171,7 @@
 		reasonType = "finding";
 		chiefComplaintCode = "";
 		chiefComplaintDisplay = "";
+		sendToSatusehat = false;
 	}
 
 	async function handleSubmit() {
@@ -150,20 +179,44 @@
 			addToast("Pilih pasien dan dokter", "error");
 			return;
 		}
+		if (locationOptions.length > 0 && !locationId) {
+			addToast("Pilih ruangan / lokasi", "error");
+			return;
+		}
 
 		loading = true;
 		try {
-			const res = await fetch("/api/encounters", {
+			const encounterBody = {
+				patient_id: selectedPatient.id,
+				doctor_id: doctorId,
+				location_id: locationId || null,
+				reason_type: reasonType || "finding",
+				chief_complaint_code: chiefComplaintCode,
+				chief_complaint_display: chiefComplaintDisplay,
+				send_to_satusehat: sendToSatusehat,
+			};
+			let res = await fetch("/api/encounters", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					patient_id: selectedPatient.id,
-					doctor_id: doctorId,
-					reason_type: reasonType || "finding",
-					chief_complaint_code: chiefComplaintCode,
-					chief_complaint_display: chiefComplaintDisplay,
-				}),
+				body: JSON.stringify(encounterBody),
 			});
+
+			if (res.status === 409) {
+				const mismatch = await res.json();
+				if (mismatch.identity_mismatch && window.confirm(`${mismatch.error}\n\nLanjutkan pengiriman ke SATUSEHAT setelah memeriksa data?`)) {
+					res = await fetch("/api/encounters", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ ...encounterBody, confirm_satusehat_identity_mismatch: true }),
+					});
+				} else {
+					res = await fetch("/api/encounters", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ ...encounterBody, send_to_satusehat: false }),
+					});
+				}
+			}
 
 			if (!res.ok) {
 				const err = await res.json();
@@ -172,10 +225,13 @@
 			}
 
 			const data = await res.json();
-			addToast(
-				`${selectedPatient.nama_lengkap} ditambahkan ke antrian #${data.queue_number}`,
-				"success",
-			);
+			const lookupMessages = {
+				not_found: "NIK tidak ditemukan di SATUSEHAT. Periksa NIK; pengiriman SATUSEHAT diblokir.",
+				ambiguous: "Ditemukan lebih dari satu pasien di SATUSEHAT. Pengiriman diblokir.",
+				error: "Pencarian SATUSEHAT gagal. Pengiriman diblokir.",
+			};
+			const lookupMessage = lookupMessages[data.patient_lookup_status];
+			addToast(lookupMessage || `${selectedPatient.nama_lengkap} ditambahkan ke antrian #${data.queue_number}`, lookupMessage ? "error" : "success");
 			goto("/kasir");
 		} catch {
 			addToast("Terjadi kesalahan", "error");
@@ -196,7 +252,10 @@
 		}));
 	}
 
-	onMount(loadDoctors);
+	onMount(() => {
+		loadDoctors();
+		loadLocations();
+	});
 </script>
 
 <svelte:head>
@@ -749,6 +808,19 @@
 									{activeDoctorsCount} Doctors available for walk-in
 								</p>
 							</div>
+							<div class="mt-4">
+								<label
+									class="block text-sm font-semibold text-slate-700 mb-2"
+									>Pilih Lokasi / Ruangan {#if locationOptions.length > 0}<span class="text-red-500">*</span>{/if}</label
+								>
+								<RichSelect
+									wrapperClass=""
+									placeholder="Pilih Ruangan..."
+									options={locationOptions}
+									bind:value={locationId}
+									required={locationOptions.length > 0}
+								/>
+							</div>
 						</div>
 
 						<!-- Alasan Kunjungan -->
@@ -783,6 +855,31 @@
 								</div>
 							</div>
 						</div>
+					</div>
+
+					<div>
+						<label
+							class="flex items-start gap-3 p-4 rounded-xl border transition-colors w-full md:w-max {hasNik
+								? 'cursor-pointer border-slate-200 bg-slate-50/70 hover:border-primary/40 hover:bg-primary/5'
+								: 'cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-60'}"
+						>
+							<input
+								type="checkbox"
+								bind:checked={sendToSatusehat}
+								disabled={!hasNik}
+								class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/30 {hasNik ? 'cursor-pointer' : 'cursor-not-allowed'}"
+							/>
+							<div class="text-sm">
+								<span class="font-semibold text-slate-800 block">
+									Kirim ke SATUSEHAT Kemenkes
+								</span>
+								<span class="text-xs text-slate-500">
+									{hasNik
+										? "Tandai kunjungan (encounter) ini untuk dikirimkan ke SATUSEHAT Kemenkes"
+										: "Pasien harus memiliki NIK untuk dikirimkan ke SATUSEHAT Kemenkes"}
+								</span>
+							</div>
+						</label>
 					</div>
 
 					<div

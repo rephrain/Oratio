@@ -4,13 +4,24 @@ import {
 	encounters, statusHistory, encounterOdontograms,
 	odontogramTeeth, odontogramSurfaces, odontogramRestorations, odontogramRestorationSurfaces,
 	odontogramDiagnoses, odontogramProcedures,
-	encounterPrescriptions,
+	encounterDiagnoses, encounterProcedures,
+	encounterPrescriptions, encounterEducation,
 	encounterReferrals, encounterItems, items, patients, users, terminologyMaster, documents, doctorSuster
 } from '$lib/server/db/schema.js';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { emitEncounterEvent, emitQueueEvent } from '$lib/server/realtime/realtimeService.js';
 import { getOrCreateTerminology } from '$lib/server/db/terminology.js';
+import {
+	syncEncounterToSatusehat,
+	syncEncounterChiefComplaintCondition,
+	syncEncounterDiagnosisConditions,
+	syncEncounterPrescriptionsToSatusehat,
+	syncEncounterOdontogramObservations,
+	syncEncounterProceduresToSatusehat,
+	syncEncounterEducationToSatusehat,
+	syncEncounterReferralsToSatusehat
+} from '$lib/server/satusehat.js';
 
 // GET /api/encounters/[id] - full encounter detail
 export async function GET({ params }) {
@@ -104,6 +115,7 @@ export async function GET({ params }) {
 					id: odontogramDiagnoses.id,
 					icd10_id: odontogramDiagnoses.icd10_id,
 					is_primary: odontogramDiagnoses.is_primary,
+					diagnosis_role: odontogramDiagnoses.diagnosis_role,
 					icd10_code: icd10Term.code,
 					icd10_display: icd10Term.display
 				})
@@ -116,6 +128,9 @@ export async function GET({ params }) {
 				const procedures = await db.select({
 					id: odontogramProcedures.id,
 					icd9cm_id: odontogramProcedures.icd9cm_id,
+					status: odontogramProcedures.status,
+					performed_at: odontogramProcedures.performed_at,
+					performed_by: odontogramProcedures.performed_by,
 					icd9cm_code: icd9cmTerm.code,
 					icd9cm_display: icd9cmTerm.display
 				})
@@ -204,6 +219,7 @@ export async function GET({ params }) {
 			dosage_form: encounterPrescriptions.dosage_form,
 			dosage: encounterPrescriptions.dosage,
 			quantity: encounterPrescriptions.quantity,
+			quantity_unit: encounterPrescriptions.quantity_unit,
 			instruction: encounterPrescriptions.instruction,
 			created_at: encounterPrescriptions.created_at
 		})
@@ -211,15 +227,50 @@ export async function GET({ params }) {
 			.leftJoin(terminologyMaster, eq(encounterPrescriptions.terminology_id, terminologyMaster.id))
 			.where(eq(encounterPrescriptions.encounter_id, params.id));
 
+		const educations = await db.select().from(encounterEducation)
+			.where(eq(encounterEducation.encounter_id, params.id));
+
+		const soapDiagnoses = await db.select({
+			id: encounterDiagnoses.id,
+			icd10_id: encounterDiagnoses.icd10_id,
+			diagnosis_code: terminologyMaster.code,
+			diagnosis_display: terminologyMaster.display,
+			is_primary: encounterDiagnoses.is_primary,
+			diagnosis_role: encounterDiagnoses.diagnosis_role,
+			satusehat_id: encounterDiagnoses.satusehat_id,
+			created_at: encounterDiagnoses.created_at
+		})
+			.from(encounterDiagnoses)
+			.leftJoin(terminologyMaster, eq(encounterDiagnoses.icd10_id, terminologyMaster.id))
+			.where(eq(encounterDiagnoses.encounter_id, params.id));
+
+		const soapProcedures = await db.select({
+			id: encounterProcedures.id,
+			icd9cm_id: encounterProcedures.icd9cm_id,
+			procedure_code: terminologyMaster.code,
+			procedure_display: terminologyMaster.display,
+			status: encounterProcedures.status,
+			performed_at: encounterProcedures.performed_at,
+			performed_by: encounterProcedures.performed_by,
+			satusehat_id: encounterProcedures.satusehat_id,
+			created_at: encounterProcedures.created_at
+		})
+			.from(encounterProcedures)
+			.leftJoin(terminologyMaster, eq(encounterProcedures.icd9cm_id, terminologyMaster.id))
+			.where(eq(encounterProcedures.encounter_id, params.id));
+
 		return json({
 			...encounter,
 			referrals,
 			items: encounter_items_data,
 			odontograms,
 			odontogramDetails: odontoDetails,
+			soap_diagnoses: soapDiagnoses,
+			soap_procedures: soapProcedures,
 			statusHistory: history,
 			clinical_photos: clinicalPhotos,
-			prescriptions
+			prescriptions,
+			educations
 		});
 	} catch (err) {
 		console.error("GET /api/encounters error:", err);
@@ -263,6 +314,25 @@ export async function PUT({ params, request, locals }) {
 
 		const body = await request.json();
 
+		if (body.status === 'Discharged' || body.status === 'Completed') {
+			let hasEncounterItems = false;
+			if (Array.isArray(body.encounter_items)) {
+				hasEncounterItems = body.encounter_items.some((item) => Boolean(item && item.item_id));
+			} else {
+				const existingItems = await db.select({ id: encounterItems.id })
+					.from(encounterItems)
+					.where(eq(encounterItems.encounter_id, params.id))
+					.limit(1);
+				hasEncounterItems = existingItems.length > 0;
+			}
+			if (!hasEncounterItems) {
+				return json(
+					{ error: 'Minimal 1 Item Tindakan wajib diisi sebelum menyelesaikan encounter.' },
+					{ status: 400 }
+				);
+			}
+		}
+
 		const updateData = {};
 		if (body.subjective !== undefined) updateData.subjective = body.subjective;
 		if (body.objective !== undefined) updateData.objective = body.objective;
@@ -272,6 +342,7 @@ export async function PUT({ params, request, locals }) {
 		if (body.keterangan !== undefined) updateData.keterangan = body.keterangan;
 		if (body.reason_type !== undefined) updateData.reason_type = body.reason_type;
 		if (body.form_mode !== undefined) updateData.form_mode = body.form_mode;
+		if (body.pregnancy_status !== undefined) updateData.pregnancy_status = body.pregnancy_status;
 
 		// Handle encounter_reason FK update
 		if (body.reason_code !== undefined) {
@@ -304,10 +375,12 @@ export async function PUT({ params, request, locals }) {
 			// Start new status history if applicable
 			const historyStatus = statusMap[body.status];
 			if (historyStatus) {
+				const now = new Date();
 				await db.insert(statusHistory).values({
 					encounter_id: params.id,
 					status: historyStatus,
-					start_at: new Date()
+					start_at: now,
+					...(historyStatus === 'Finished' ? { end_at: now } : {})
 				});
 			}
 		}
@@ -352,8 +425,25 @@ export async function PUT({ params, request, locals }) {
 			}
 		}
 
-		// Upsert prescriptions
+		// Upsert prescriptions (preserving SATUSEHAT Medication & MedicationRequest IDs by terminology_id)
 		if (body.prescriptions) {
+			const prevPrescriptions = await db.select({
+				terminology_id: encounterPrescriptions.terminology_id,
+				satusehat_medication_id: encounterPrescriptions.satusehat_medication_id,
+				satusehat_id: encounterPrescriptions.satusehat_id,
+				satusehat_sent_at: encounterPrescriptions.satusehat_sent_at,
+				created_at: encounterPrescriptions.created_at
+			})
+				.from(encounterPrescriptions)
+				.where(eq(encounterPrescriptions.encounter_id, params.id));
+
+			const prevRxByTerm = new Map();
+			for (const pr of prevPrescriptions) {
+				if (pr.terminology_id && !prevRxByTerm.has(pr.terminology_id)) {
+					prevRxByTerm.set(pr.terminology_id, pr);
+				}
+			}
+
 			await db.delete(encounterPrescriptions).where(eq(encounterPrescriptions.encounter_id, params.id));
 			for (const rx of body.prescriptions) {
 				const kfaCode = rx.kfa_code;
@@ -364,33 +454,103 @@ export async function PUT({ params, request, locals }) {
 					termId = await getOrCreateTerminology(kfaCode, productName, 'KFA');
 				}
 
+				const prev = termId ? prevRxByTerm.get(termId) : null;
 				await db.insert(encounterPrescriptions).values({
 					encounter_id: params.id,
 					terminology_id: termId,
 					dosage_form: rx.dosage_form || null,
 					dosage: rx.dosage || '',
 					quantity: rx.quantity || 1,
-					instruction: rx.instruction || rx.notes || ''
+					quantity_unit: rx.quantity_unit || null,
+					instruction: rx.instruction || rx.notes || '',
+					satusehat_medication_id: prev?.satusehat_medication_id || null,
+					satusehat_id: prev?.satusehat_id || null,
+					satusehat_sent_at: prev?.satusehat_sent_at || null,
+					...(prev?.created_at ? { created_at: prev.created_at } : {})
 				});
 			}
 		}
 
-		// Upsert referrals
+		// Upsert referrals (preserving SATUSEHAT ServiceRequest IDs across replace)
 		if (body.referrals) {
+			const prevReferrals = await db.select()
+				.from(encounterReferrals)
+				.where(eq(encounterReferrals.encounter_id, params.id));
+			const prevByKey = new Map();
+			for (const pr of prevReferrals) {
+				const k = `${pr.doctor_code}::${pr.referral_date}`;
+				if (!prevByKey.has(k)) prevByKey.set(k, pr);
+			}
+
 			await db.delete(encounterReferrals).where(eq(encounterReferrals.encounter_id, params.id));
 			for (const r of body.referrals) {
 				if (!r.doctor_code || !r.referral_date) continue;
+				const prev = prevByKey.get(`${r.doctor_code}::${r.referral_date}`);
 				await db.insert(encounterReferrals).values({
 					encounter_id: params.id,
+					follow_up_type: r.follow_up_type || prev?.follow_up_type || 'control',
+					target_doctor_id: r.target_doctor_id || prev?.target_doctor_id || null,
 					doctor_code: r.doctor_code,
 					referral_date: r.referral_date,
-					note: r.note || ''
+					occurrence_date: r.occurrence_date || prev?.occurrence_date || null,
+					patient_instruction: r.patient_instruction ?? prev?.patient_instruction ?? null,
+					status: r.status || prev?.status || 'active',
+					note: r.note || '',
+					satusehat_id: prev?.satusehat_id || null,
+					satusehat_sent_at: prev?.satusehat_sent_at || null,
+					...(prev?.created_at ? { created_at: prev.created_at } : {})
 				});
 			}
 		}
 
-		// Upsert odontogram
+		// Upsert odontogram (preserving SATUSEHAT Condition & Procedure IDs across replace)
 		if (body.odontogram) {
+			const prevConditionByIcd10 = new Map();
+			const prevProcedureByIcd9 = new Map();
+			const existingOdo = await db.select({ id: encounterOdontograms.id })
+				.from(encounterOdontograms)
+				.where(eq(encounterOdontograms.encounter_id, params.id))
+				.limit(1);
+			if (existingOdo.length > 0) {
+				const prevTeeth = await db.select({ id: odontogramTeeth.id })
+					.from(odontogramTeeth)
+					.where(eq(odontogramTeeth.odontogram_id, existingOdo[0].id));
+				const prevToothIds = prevTeeth.map((t) => t.id);
+				if (prevToothIds.length > 0) {
+					const prevDiags = await db.select({
+						icd10_id: odontogramDiagnoses.icd10_id,
+						satusehat_id: odontogramDiagnoses.satusehat_id,
+						satusehat_sent_at: odontogramDiagnoses.satusehat_sent_at
+					})
+						.from(odontogramDiagnoses)
+						.where(inArray(odontogramDiagnoses.tooth_id, prevToothIds));
+					for (const pd of prevDiags) {
+						if (pd.icd10_id && pd.satusehat_id && !prevConditionByIcd10.has(pd.icd10_id)) {
+							prevConditionByIcd10.set(pd.icd10_id, {
+								satusehat_id: pd.satusehat_id,
+								satusehat_sent_at: pd.satusehat_sent_at
+							});
+						}
+					}
+
+					const prevProcs = await db.select({
+						icd9cm_id: odontogramProcedures.icd9cm_id,
+						status: odontogramProcedures.status,
+						performed_at: odontogramProcedures.performed_at,
+						performed_by: odontogramProcedures.performed_by,
+						satusehat_id: odontogramProcedures.satusehat_id,
+						satusehat_sent_at: odontogramProcedures.satusehat_sent_at
+					})
+						.from(odontogramProcedures)
+						.where(inArray(odontogramProcedures.tooth_id, prevToothIds));
+					for (const pp of prevProcs) {
+						if (pp.icd9cm_id && !prevProcedureByIcd9.has(pp.icd9cm_id)) {
+							prevProcedureByIcd9.set(pp.icd9cm_id, pp);
+						}
+					}
+				}
+			}
+
 			await db.delete(encounterOdontograms).where(eq(encounterOdontograms.encounter_id, params.id));
 			const [odonto] = await db.insert(encounterOdontograms).values({
 				encounter_id: params.id,
@@ -476,19 +636,27 @@ export async function PUT({ params, request, locals }) {
 								tempIcd10Id = await getOrCreateTerminology(diag.diagnosis_code, diag.diagnosis_display, 'ICD-10');
 							}
 							if (tempIcd10Id) {
+								const prevCond = prevConditionByIcd10.get(tempIcd10Id);
 								await db.insert(odontogramDiagnoses).values({
 									tooth_id: tooth.id,
 									icd10_id: tempIcd10Id,
-									is_primary: diag.is_primary || false
+									is_primary: diag.is_primary || false,
+									diagnosis_role: diag.diagnosis_role || null,
+									satusehat_id: prevCond?.satusehat_id || null,
+									satusehat_sent_at: prevCond?.satusehat_sent_at || null
 								});
 							}
 						}
 					} else if (icd10Id) {
 						// Legacy fallback
+						const prevCond = prevConditionByIcd10.get(icd10Id);
 						await db.insert(odontogramDiagnoses).values({
 							tooth_id: tooth.id,
 							icd10_id: icd10Id,
-							is_primary: d.is_primary || false
+							is_primary: d.is_primary || false,
+							diagnosis_role: d.diagnosis_role || null,
+							satusehat_id: prevCond?.satusehat_id || null,
+							satusehat_sent_at: prevCond?.satusehat_sent_at || null
 						});
 					}
 
@@ -500,19 +668,88 @@ export async function PUT({ params, request, locals }) {
 								tempIcd9cmId = await getOrCreateTerminology(proc.procedure_code, proc.procedure_display, 'ICD-9-CM');
 							}
 							if (tempIcd9cmId) {
+								const prevProc = prevProcedureByIcd9.get(tempIcd9cmId);
 								await db.insert(odontogramProcedures).values({
 									tooth_id: tooth.id,
-									icd9cm_id: tempIcd9cmId
+									icd9cm_id: tempIcd9cmId,
+									status: proc.status || prevProc?.status || 'completed',
+									performed_at: proc.performed_at ? new Date(proc.performed_at) : prevProc?.performed_at || null,
+									performed_by: proc.performed_by || prevProc?.performed_by || null,
+									satusehat_id: prevProc?.satusehat_id || null,
+									satusehat_sent_at: prevProc?.satusehat_sent_at || null
 								});
 							}
 						}
 					} else if (icd9cmId) {
 						// Legacy fallback
+						const prevProc = prevProcedureByIcd9.get(icd9cmId);
 						await db.insert(odontogramProcedures).values({
 							tooth_id: tooth.id,
-							icd9cm_id: icd9cmId
+							icd9cm_id: icd9cmId,
+							status: d.procedure_status || prevProc?.status || 'completed',
+							satusehat_id: prevProc?.satusehat_id || null,
+							satusehat_sent_at: prevProc?.satusehat_sent_at || null
 						});
 					}
+				}
+			}
+		}
+
+		// Upsert SOAP-mode diagnoses (encounter_diagnoses, preserving SATUSEHAT Condition IDs)
+		if (Array.isArray(body.soap_diagnoses)) {
+			const prevSoapDiags = await db.select()
+				.from(encounterDiagnoses)
+				.where(eq(encounterDiagnoses.encounter_id, params.id));
+			const prevDiagByIcd10 = new Map(prevSoapDiags.map((d) => [d.icd10_id, d]));
+			await db.delete(encounterDiagnoses).where(eq(encounterDiagnoses.encounter_id, params.id));
+			const seenIcd10 = new Set();
+			for (const diag of body.soap_diagnoses) {
+				let tempIcd10Id = diag.icd10_id || null;
+				if (!tempIcd10Id && diag.diagnosis_code && diag.diagnosis_display) {
+					tempIcd10Id = await getOrCreateTerminology(diag.diagnosis_code, diag.diagnosis_display, 'ICD-10');
+				}
+				if (tempIcd10Id && !seenIcd10.has(tempIcd10Id)) {
+					seenIcd10.add(tempIcd10Id);
+					const prev = prevDiagByIcd10.get(tempIcd10Id);
+					await db.insert(encounterDiagnoses).values({
+						encounter_id: params.id,
+						icd10_id: tempIcd10Id,
+						is_primary: diag.is_primary || false,
+						diagnosis_role: diag.diagnosis_role || null,
+						satusehat_id: prev?.satusehat_id || null,
+						satusehat_sent_at: prev?.satusehat_sent_at || null,
+						...(prev?.created_at ? { created_at: prev.created_at } : {})
+					});
+				}
+			}
+		}
+
+		// Upsert SOAP-mode procedures (encounter_procedures, preserving SATUSEHAT Procedure IDs)
+		if (Array.isArray(body.soap_procedures)) {
+			const prevSoapProcs = await db.select()
+				.from(encounterProcedures)
+				.where(eq(encounterProcedures.encounter_id, params.id));
+			const prevProcByIcd9 = new Map(prevSoapProcs.map((p) => [p.icd9cm_id, p]));
+			await db.delete(encounterProcedures).where(eq(encounterProcedures.encounter_id, params.id));
+			const seenIcd9 = new Set();
+			for (const proc of body.soap_procedures) {
+				let tempIcd9cmId = proc.icd9cm_id || null;
+				if (!tempIcd9cmId && proc.procedure_code && proc.procedure_display) {
+					tempIcd9cmId = await getOrCreateTerminology(proc.procedure_code, proc.procedure_display, 'ICD-9-CM');
+				}
+				if (tempIcd9cmId && !seenIcd9.has(tempIcd9cmId)) {
+					seenIcd9.add(tempIcd9cmId);
+					const prev = prevProcByIcd9.get(tempIcd9cmId);
+					await db.insert(encounterProcedures).values({
+						encounter_id: params.id,
+						icd9cm_id: tempIcd9cmId,
+						status: proc.status || prev?.status || 'completed',
+						performed_at: proc.performed_at ? new Date(proc.performed_at) : prev?.performed_at || null,
+						performed_by: proc.performed_by || prev?.performed_by || null,
+						satusehat_id: prev?.satusehat_id || null,
+						satusehat_sent_at: prev?.satusehat_sent_at || null,
+						...(prev?.created_at ? { created_at: prev.created_at } : {})
+					});
 				}
 			}
 		}
@@ -553,6 +790,27 @@ export async function PUT({ params, request, locals }) {
 			}
 		}
 
+		// Upsert encounter_education (preserving SATUSEHAT IDs)
+		if (Array.isArray(body.educations)) {
+			const prevEdus = await db.select()
+				.from(encounterEducation)
+				.where(eq(encounterEducation.encounter_id, params.id));
+			const prevEduByKey = new Map(prevEdus.map((e) => [e.education_key, e]));
+
+			await db.delete(encounterEducation).where(eq(encounterEducation.encounter_id, params.id));
+			for (const eduKey of body.educations) {
+				if (!eduKey) continue;
+				const prev = prevEduByKey.get(eduKey);
+				await db.insert(encounterEducation).values({
+					encounter_id: params.id,
+					education_key: eduKey,
+					satusehat_id: prev?.satusehat_id || null,
+					satusehat_sent_at: prev?.satusehat_sent_at || null,
+					...(prev?.created_at ? { created_at: prev.created_at } : {})
+				}).onConflictDoNothing();
+			}
+		}
+
 		// Emit real-time events
 		const userId = locals?.user?.id;
 		const encounterId = params.id;
@@ -584,6 +842,41 @@ export async function PUT({ params, request, locals }) {
 
 		if (body.encounter_items) {
 			emitEncounterEvent('item_updated', encounterId, { items: body.encounter_items }, userId);
+		}
+
+		// Sync Conditions (Chief Complaint, Diagnoses) & Encounter updates to SATUSEHAT
+		if (updated?.send_to_satusehat) {
+			try {
+				if (!updated.satusehat_encounter_id) {
+					await syncEncounterToSatusehat(encounterId);
+				}
+				if (body.subjective !== undefined || body.reason_code !== undefined || body.encounter_reason_code !== undefined) {
+					await syncEncounterChiefComplaintCondition(encounterId);
+				}
+				if (body.odontogram || body.soap_diagnoses) {
+					await syncEncounterDiagnosisConditions(encounterId);
+				}
+				if (body.status || body.odontogram || body.soap_diagnoses || body.reason_code !== undefined || body.encounter_reason_code !== undefined) {
+					await syncEncounterToSatusehat(encounterId);
+				}
+				if (body.prescriptions || body.status || body.odontogram || body.soap_diagnoses) {
+					await syncEncounterPrescriptionsToSatusehat(encounterId);
+				}
+				if (body.odontogram || body.status === 'Completed' || body.status === 'Discharged') {
+					await syncEncounterOdontogramObservations(encounterId);
+				}
+				if (body.odontogram || body.soap_procedures || body.status === 'Completed' || body.status === 'Discharged') {
+					await syncEncounterProceduresToSatusehat(encounterId);
+				}
+				if (body.educations || body.status === 'Completed' || body.status === 'Discharged') {
+					await syncEncounterEducationToSatusehat(encounterId);
+				}
+				if (body.referrals || body.status === 'Completed' || body.status === 'Discharged') {
+					await syncEncounterReferralsToSatusehat(encounterId);
+				}
+			} catch (satusehatErr) {
+				console.error(`SATUSEHAT Encounter/Condition PUT sync error (${encounterId}):`, satusehatErr);
+			}
 		}
 
 		return json({ encounter: updated });

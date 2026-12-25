@@ -7,6 +7,11 @@ import fs from 'fs';
 import path from 'path';
 import { emitPatientEvent } from '$lib/server/realtime/realtimeService.js';
 import { getOrCreateTerminology } from '$lib/server/db/terminology.js';
+import { ALLERGY_CATEGORIES } from '$lib/utils/constants.js';
+import { validateNIK } from '$lib/utils/validators.js';
+import { syncPatientAllergiesToSatusehat, syncPatientMedicationsToSatusehat } from '$lib/server/satusehat.js';
+
+const VALID_ALLERGY_CATEGORIES = new Set(ALLERGY_CATEGORIES.map((c) => c.code));
 
 // GET /api/patients/[id]
 export async function GET({ params }) {
@@ -34,6 +39,7 @@ export async function GET({ params }) {
 		// Get allergies with codes
 		const allergies = await db.select({
 			id: patientAllergy.id,
+			category: patientAllergy.category,
 			reaction_code: patientAllergy.reaction,
 			reaction_display: patientAllergy.reaction_display,
 			substance_code: terminologyMaster.code,
@@ -63,7 +69,7 @@ export async function GET({ params }) {
 			medications
 		});
 	} catch (error) {
-		console.error(error);
+		console.error('Failed to fetch patient detail');
 		return json({ error: 'Failed to fetch patient detail' }, { status: 500 });
 	}
 }
@@ -72,8 +78,18 @@ export async function GET({ params }) {
 export async function PUT({ params, request, locals }) {
 	const { id } = params;
 	const body = await request.json();
+	const nik = String(body.nik || '').trim();
+	if (nik && !validateNIK(nik)) return json({ error: 'NIK harus 16 digit' }, { status: 400 });
 
 	try {
+		if (Array.isArray(body.allergies)) {
+			for (const a of body.allergies) {
+				if ((a.substance_code || a.substance_display) && !VALID_ALLERGY_CATEGORIES.has(a.category)) {
+					return json({ error: 'Kategori alergi wajib dipilih (Food, Medication, Environment, atau Biologic)' }, { status: 400 });
+				}
+			}
+		}
+
 		// 1. Verify patient exists
 		const [existingPatient] = await db.select().from(patients).where(eq(patients.id, id)).limit(1);
 		if (!existingPatient) {
@@ -81,8 +97,10 @@ export async function PUT({ params, request, locals }) {
 		}
 
 		// 2. Update patient table
+		const nikChanged = nik !== String(existingPatient.nik || '').trim();
 		const [patient] = await db.update(patients).set({
-			nik: body.nik && body.nik.trim() ? body.nik.trim() : null,
+			nik: nik || null,
+			...(nikChanged ? { ihs_number: null, ihs_lookup_status: null, ihs_checked_at: null } : {}),
 			nama_lengkap: body.nama_lengkap,
 			birth_date: body.birth_date,
 			birthplace: body.birthplace,
@@ -125,25 +143,89 @@ export async function PUT({ params, request, locals }) {
 			}
 		}
 
-		// 4. Clear and insert allergies
+		// 4. Preserve SATUSEHAT tracking while updating allergies, then sync changed/new rows
+		const existingAllergies = await db.select({
+			substance_id: patientAllergy.substance_id,
+			satusehat_id: patientAllergy.satusehat_id,
+			satusehat_sent_at: patientAllergy.satusehat_sent_at,
+			category: patientAllergy.category,
+			reaction: patientAllergy.reaction,
+			reaction_display: patientAllergy.reaction_display,
+			created_at: patientAllergy.created_at
+		})
+			.from(patientAllergy)
+			.where(eq(patientAllergy.patient_id, id));
+
+		const existingBySubstance = new Map();
+		for (const row of existingAllergies) {
+			if (row.substance_id) existingBySubstance.set(row.substance_id, row);
+		}
+
 		await db.delete(patientAllergy).where(eq(patientAllergy.patient_id, id));
+		const allergyIdsToSync = [];
 		if (body.allergies && Array.isArray(body.allergies)) {
 			for (const a of body.allergies) {
 				if (!a.substance_code || !a.substance_display) continue;
 
 				const substanceId = await getOrCreateTerminology(a.substance_code, a.substance_display, 'SNOMED');
+				const prev = existingBySubstance.get(substanceId);
+				const reactionCode = a.reaction_code || null;
+				const reactionDisplay = a.reaction_display || null;
 
-				await db.insert(patientAllergy).values({
+				const [inserted] = await db.insert(patientAllergy).values({
 					patient_id: id,
 					substance_id: substanceId,
-					reaction: a.reaction_code || null,
-					reaction_display: a.reaction_display || null
-				});
+					category: a.category,
+					reaction: reactionCode,
+					reaction_display: reactionDisplay,
+					recorded_by: locals?.user?.id || null,
+					satusehat_id: prev?.satusehat_id || null,
+					satusehat_sent_at: prev?.satusehat_sent_at || null,
+					...(prev?.created_at ? { created_at: prev.created_at } : {})
+				}).returning({ id: patientAllergy.id });
+
+				const isChanged = !prev || !prev.satusehat_id ||
+					prev.category !== a.category ||
+					(prev.reaction || null) !== reactionCode ||
+					(prev.reaction_display || null) !== reactionDisplay;
+
+				if (inserted?.id && isChanged) {
+					allergyIdsToSync.push(inserted.id);
+				}
 			}
 		}
 
-		// 5. Clear and insert medications
+		if (allergyIdsToSync.length > 0) {
+			await syncPatientAllergiesToSatusehat({
+				patientId: id,
+				allergyIds: allergyIdsToSync
+			});
+		}
+
+		// 5. Preserve SATUSEHAT tracking while updating medications, then sync new/changed KFA rows
+		const existingMeds = await db.select({
+			terminology_id: patientMedication.terminology_id,
+			encounter_id: patientMedication.encounter_id,
+			clinical_status: patientMedication.clinical_status,
+			satusehat_medication_id: patientMedication.satusehat_medication_id,
+			satusehat_id: patientMedication.satusehat_id,
+			satusehat_sent_at: patientMedication.satusehat_sent_at,
+			dosage: patientMedication.dosage,
+			note: patientMedication.note,
+			created_at: patientMedication.created_at
+		})
+			.from(patientMedication)
+			.where(eq(patientMedication.patient_id, id));
+
+		const existingMedByTerm = new Map();
+		for (const row of existingMeds) {
+			if (row.terminology_id && !existingMedByTerm.has(row.terminology_id)) {
+				existingMedByTerm.set(row.terminology_id, row);
+			}
+		}
+
 		await db.delete(patientMedication).where(eq(patientMedication.patient_id, id));
+		const medIdsToSync = [];
 		if (body.medications && Array.isArray(body.medications)) {
 			for (const m of body.medications) {
 				const kfaCode = m.kfa_code || m.code || null;
@@ -155,14 +237,41 @@ export async function PUT({ params, request, locals }) {
 					termId = await getOrCreateTerminology(kfaCode, productName, 'KFA');
 				}
 
-				await db.insert(patientMedication).values({
+				const prev = termId ? existingMedByTerm.get(termId) : null;
+				const dosageVal = m.dosage || null;
+				const noteVal = m.note || null;
+				const clinicalStatus = m.clinical_status || prev?.clinical_status || 'active';
+
+				const [inserted] = await db.insert(patientMedication).values({
 					patient_id: id,
+					encounter_id: prev?.encounter_id || null,
 					terminology_id: termId,
 					dosage_form: dosageForm,
-					dosage: m.dosage || null,
-					note: m.note || null
-				});
+					dosage: dosageVal,
+					note: noteVal,
+					clinical_status: clinicalStatus,
+					satusehat_medication_id: prev?.satusehat_medication_id || null,
+					satusehat_id: prev?.satusehat_id || null,
+					satusehat_sent_at: prev?.satusehat_sent_at || null,
+					...(prev?.created_at ? { created_at: prev.created_at } : {})
+				}).returning({ id: patientMedication.id });
+
+				const isChanged = !prev || !prev.satusehat_id ||
+					(prev.dosage || null) !== dosageVal ||
+					(prev.note || null) !== noteVal ||
+					(prev.clinical_status || 'active') !== clinicalStatus;
+
+				if (inserted?.id && termId && isChanged) {
+					medIdsToSync.push(inserted.id);
+				}
 			}
+		}
+
+		if (medIdsToSync.length > 0) {
+			await syncPatientMedicationsToSatusehat({
+				patientId: id,
+				medicationIds: medIdsToSync
+			});
 		}
 
 		// 6. Regenerate PDF
@@ -229,7 +338,7 @@ export async function PUT({ params, request, locals }) {
 
 		return json({ success: true, patient });
 	} catch (error) {
-		console.error('Failed to update patient:', error);
+		console.error('Failed to update patient');
 		return json({ error: 'Failed to update patient' }, { status: 500 });
 	}
 }

@@ -199,6 +199,21 @@
 			</a>
 			<a
 				class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all {currentPath.startsWith(
+					'/admin/locations',
+				)
+					? 'bg-primary/10 text-primary border border-primary/20'
+					: 'hover:bg-white/5 hover:text-white'}"
+				href="/admin/locations"
+			>
+				<span class="material-symbols-outlined">location_on</span>
+				<span
+					class="text-sm {currentPath.startsWith('/admin/locations')
+						? 'font-semibold'
+						: 'font-medium'}">Locations</span
+				>
+			</a>
+			<a
+				class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all {currentPath.startsWith(
 					'/admin/terminology',
 				)
 					? 'bg-primary/10 text-primary border border-primary/20'

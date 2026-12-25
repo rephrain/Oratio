@@ -1,6 +1,7 @@
 import { c as create_ssr_component, a as subscribe, e as escape, v as validate_component, f as add_attribute } from "../../../chunks/ssr.js";
 import { i as isNotificationOpen, u as unreadNotificationCount, c as chatView, a as isChatOpen, b as unreadCount, T as Toast, P as ProfileModal, N as NotificationPanel, C as ChatPanel } from "../../../chunks/ChatPanel.js";
 import { p as page } from "../../../chunks/stores.js";
+import "../../../chunks/constants.js";
 import { i as isProfileModalOpen } from "../../../chunks/layout.js";
 import { C as ConnectionStatus } from "../../../chunks/ConnectionStatus.js";
 const _layout_svelte_svelte_type_style_lang = "";
@@ -93,6 +94,12 @@ const Layout = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     currentPath.startsWith("/admin/items") ? "font-semibold" : "font-medium",
     true
   )}">Items &amp; DB</span></a> <a class="${"flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all " + escape(
+    currentPath.startsWith("/admin/locations") ? "bg-primary/10 text-primary border border-primary/20" : "hover:bg-white/5 hover:text-white",
+    true
+  )}" href="/admin/locations"><span class="material-symbols-outlined" data-svelte-h="svelte-1xsac6o">location_on</span> <span class="${"text-sm " + escape(
+    currentPath.startsWith("/admin/locations") ? "font-semibold" : "font-medium",
+    true
+  )}">Locations</span></a> <a class="${"flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all " + escape(
     currentPath.startsWith("/admin/terminology") ? "bg-primary/10 text-primary border border-primary/20" : "hover:bg-white/5 hover:text-white",
     true
   )}" href="/admin/terminology"><span class="material-symbols-outlined" data-svelte-h="svelte-ax8gj7">dictionary</span> <span class="${"text-sm " + escape(

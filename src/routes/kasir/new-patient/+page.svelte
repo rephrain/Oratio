@@ -3,6 +3,7 @@
     import SearchableSelect from "$lib/components/Forms/SearchableSelect.svelte";
     import RichSelect from "$lib/components/Forms/RichSelect.svelte";
     import {
+        ALLERGY_CATEGORIES,
         ALLERGY_REACTIONS,
         BLOOD_TYPES,
         COUNTRY_CALLING_CODES,
@@ -59,12 +60,19 @@
         pregnancy_status: false,
         tekanan_darah: "",
         doctor_id: "",
+        location_id: "",
         reason_type: "finding",
         chief_complaint_code: "",
         chief_complaint_display: "",
     };
 
+    let sendToSatusehat = false;
+
     $: activeDoctorsCount = doctors.filter((d) => d.has_active_shift).length;
+    $: hasNik = Boolean(form.nik && form.nik.trim().length > 0);
+    $: if (!hasNik && sendToSatusehat) {
+        sendToSatusehat = false;
+    }
 
     let diseaseHistory = [];
     let allergies = [];
@@ -145,9 +153,32 @@
         value: r.code,
         label: r.display,
     }));
+    $: allergyCategoryOptions = ALLERGY_CATEGORIES.map((c) => ({
+        value: c.code,
+        label: c.display,
+        sublabel: c.definition,
+    }));
 
-    // ── Doctors ──────────────────────────────────────────────────────────────
+    // ── Doctors & Locations ──────────────────────────────────────────────────
     let doctorOptions = [];
+    let locationOptions = [];
+    async function loadLocations() {
+        try {
+            const res = await fetch(`/api/locations`);
+            const data = await res.json();
+            const locs = data.locations || [];
+            locationOptions = locs.map((l) => ({
+                value: l.id,
+                label: l.name,
+                sublabel: l.code,
+            }));
+            if (locationOptions.length === 1 && !form.location_id) {
+                form.location_id = locationOptions[0].value;
+            }
+        } catch (err) {
+            console.error("Failed to load locations:", err);
+        }
+    }
     async function loadDoctors() {
         try {
             const res = await fetch(`/api/doctors`);
@@ -313,6 +344,7 @@
             {
                 substance_code: "",
                 substance_display: "",
+                category: "",
                 reaction_code: "",
                 reaction_display: "",
             },
@@ -366,6 +398,26 @@
             errors.doctor_id = "Pilih dokter";
             return;
         }
+        if (locationOptions.length > 0 && !form.location_id) {
+            errors.location_id = "Pilih ruangan / lokasi";
+            return;
+        }
+
+        if (
+            allergies.some(
+                (a) =>
+                    (a.substance_code ||
+                        a.substance_display ||
+                        a.reaction_code) &&
+                    !a.category,
+            )
+        ) {
+            addToast(
+                "Kategori alergi wajib dipilih untuk setiap alergi",
+                "error",
+            );
+            return;
+        }
 
         loading = true;
         errors = {};
@@ -394,18 +446,49 @@
             const patientId = patientData.patient.id;
 
             // 2. Create encounter (auto-queue)
-            const encRes = await fetch("/api/encounters", {
+            const encounterBody = {
+                patient_id: patientId,
+                doctor_id: form.doctor_id,
+                location_id: form.location_id || null,
+                chief_complaint_code: form.chief_complaint_code,
+                chief_complaint_display: form.chief_complaint_display,
+                reason_type: form.reason_type || "finding",
+                tekanan_darah: form.tekanan_darah,
+                send_to_satusehat: hasNik && sendToSatusehat,
+            };
+            let encRes = await fetch("/api/encounters", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    patient_id: patientId,
-                    doctor_id: form.doctor_id,
-                    chief_complaint_code: form.chief_complaint_code,
-                    chief_complaint_display: form.chief_complaint_display,
-                    reason_type: form.reason_type || "finding",
-                    tekanan_darah: form.tekanan_darah,
-                }),
+                body: JSON.stringify(encounterBody),
             });
+
+            if (encRes.status === 409) {
+                const mismatch = await encRes.json();
+                if (
+                    mismatch.identity_mismatch &&
+                    window.confirm(
+                        `${mismatch.error}\n\nLanjutkan pengiriman ke SATUSEHAT setelah memeriksa data?`,
+                    )
+                ) {
+                    encRes = await fetch("/api/encounters", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            ...encounterBody,
+                            confirm_satusehat_identity_mismatch: true,
+                        }),
+                    });
+                } else {
+                    encRes = await fetch("/api/encounters", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            ...encounterBody,
+                            send_to_satusehat: false,
+                        }),
+                    });
+                }
+            }
 
             if (!encRes.ok) {
                 const err = await encRes.json();
@@ -415,9 +498,18 @@
             }
 
             const encData = await encRes.json();
+            const lookupMessages = {
+                not_found:
+                    "NIK tidak ditemukan di SATUSEHAT. Periksa NIK; pengiriman SATUSEHAT diblokir.",
+                ambiguous:
+                    "Ditemukan lebih dari satu pasien di SATUSEHAT. Pengiriman diblokir.",
+                error: "Pencarian SATUSEHAT gagal. Pengiriman diblokir.",
+            };
+            const lookupMessage = lookupMessages[encData.patient_lookup_status];
             addToast(
-                `Pasien ${form.nama_lengkap} ditambahkan ke antrian #${encData.queue_number}`,
-                "success",
+                lookupMessage ||
+                    `Pasien ${form.nama_lengkap} ditambahkan ke antrian #${encData.queue_number}`,
+                lookupMessage ? "error" : "success",
             );
             goto("/kasir");
         } catch (err) {
@@ -430,6 +522,7 @@
 
     onMount(async () => {
         loadDoctors();
+        loadLocations();
 
         loadingProvince.set(true);
         try {
@@ -589,14 +682,18 @@
                 <div class="col-span-full md:col-span-1">
                     <label
                         class="block text-sm font-semibold text-slate-700 mb-2"
-                        >Patient ID (National ID) <span class="text-xs text-slate-400 font-normal">(Opsional)</span></label
+                        >NIK <span class="text-xs text-slate-400 font-normal"
+                            >(Opsional, 16 digit jika diisi)</span
+                        ></label
                     >
                     <input
                         class="w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all {errors.nik
                             ? 'border-red-500 ring-1 ring-red-500'
                             : ''}"
                         placeholder="16-digit nomor induk"
-                        type="text"
+                        type="password"
+                        inputmode="numeric"
+                        autocomplete="off"
                         bind:value={form.nik}
                         maxlength="16"
                     />
@@ -1092,6 +1189,25 @@
                             {activeDoctorsCount} Doctors available for walk-in
                         </p>
                     </div>
+                    <div class="mt-4">
+                        <label
+                            class="block text-sm font-semibold text-slate-700 mb-2"
+                            >Pilih Lokasi / Ruangan {#if locationOptions.length > 0}<span
+                                    class="text-red-500">*</span
+                                >{/if}</label
+                        >
+                        <RichSelect
+                            wrapperClass=""
+                            placeholder="Pilih Ruangan..."
+                            options={locationOptions}
+                            bind:value={form.location_id}
+                            required={locationOptions.length > 0}
+                        />
+                        {#if errors.location_id}<span
+                                class="text-xs text-red-500 mt-1 block"
+                                >{errors.location_id}</span
+                            >{/if}
+                    </div>
                 </div>
                 <div>
                     <RichSelect
@@ -1119,6 +1235,32 @@
                         </div>
                     </div>
                 </div>
+            </div>
+            <div class="mt-6 pt-5 border-t border-slate-100">
+                <label
+                    class="flex items-start gap-3 p-3.5 rounded-xl border transition-colors w-full md:w-max {hasNik
+                        ? 'cursor-pointer border-slate-200 bg-slate-50/70 hover:border-primary/40 hover:bg-primary/5'
+                        : 'cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-60'}"
+                >
+                    <input
+                        type="checkbox"
+                        bind:checked={sendToSatusehat}
+                        disabled={!hasNik}
+                        class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/30 {hasNik
+                            ? 'cursor-pointer'
+                            : 'cursor-not-allowed'}"
+                    />
+                    <div class="text-sm">
+                        <span class="font-semibold text-slate-800 block">
+                            Kirim ke SATUSEHAT Kemenkes
+                        </span>
+                        <span class="text-xs text-slate-500">
+                            {hasNik
+                                ? "Tandai kunjungan (encounter) ini untuk dikirimkan ke SATUSEHAT Kemenkes"
+                                : "Pasien harus memiliki NIK untuk dikirimkan ke SATUSEHAT Kemenkes"}
+                        </span>
+                    </div>
+                </label>
             </div>
         </section>
 
@@ -1250,8 +1392,10 @@
                     <div
                         class="flex flex-col gap-3 bg-slate-50 p-4 rounded-lg border border-slate-100"
                     >
-                        {#if item.substance_code && item.reaction_code}
-                            <div class="flex items-center gap-2 text-sm">
+                        {#if item.substance_code && item.category && item.reaction_code}
+                            <div
+                                class="flex items-center gap-2 text-sm flex-wrap"
+                            >
                                 <span
                                     class="material-symbols-outlined text-primary text-[16px]"
                                     >check_circle</span
@@ -1259,6 +1403,13 @@
                                 <span class="font-medium text-slate-800"
                                     >{item.substance_display}</span
                                 >
+                                <span
+                                    class="text-xs font-semibold text-primary px-2 py-0.5 bg-primary/10 rounded"
+                                >
+                                    {ALLERGY_CATEGORIES.find(
+                                        (c) => c.code === item.category,
+                                    )?.display || item.category}
+                                </span>
                                 {#if item.reaction_display}
                                     <span
                                         class="text-xs text-slate-400 ml-auto px-2 py-1 bg-slate-200 rounded"
@@ -1287,6 +1438,14 @@
                                         bind:value={item.substance_code}
                                         on:select={(e) =>
                                             onAllergySelected(i, e.detail)}
+                                    />
+                                </div>
+                                <div class="w-full md:w-52 shrink-0">
+                                    <RichSelect
+                                        placeholder="Kategori *"
+                                        options={allergyCategoryOptions}
+                                        bind:value={item.category}
+                                        required
                                     />
                                 </div>
                                 <div class="w-full md:w-64 shrink-0">

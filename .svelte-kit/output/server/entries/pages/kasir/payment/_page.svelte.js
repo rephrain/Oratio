@@ -1,6 +1,6 @@
 import { c as create_ssr_component, a as subscribe, e as escape, v as validate_component } from "../../../../chunks/ssr.js";
 import { p as page } from "../../../../chunks/stores.js";
-import { d as PAYMENT_TYPES } from "../../../../chunks/constants.js";
+import { e as PAYMENT_TYPES } from "../../../../chunks/constants.js";
 import { R as RichSelect } from "../../../../chunks/RichSelect.js";
 /* empty css                                                           */const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let cashierName;

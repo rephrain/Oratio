@@ -6,6 +6,9 @@ import fs from "fs";
 import path from "path";
 import { a as emitPatientEvent } from "../../../../chunks/realtimeService.js";
 import { g as getOrCreateTerminology } from "../../../../chunks/terminology.js";
+import { b as ALLERGY_CATEGORIES } from "../../../../chunks/constants.js";
+import { v as validateNIK } from "../../../../chunks/validators.js";
+const VALID_ALLERGY_CATEGORIES = new Set(ALLERGY_CATEGORIES.map((c) => c.code));
 async function GET({ url }) {
   const search = url.searchParams.get("search") || "";
   const page = parseInt(url.searchParams.get("page") || "1");
@@ -31,6 +34,16 @@ async function GET({ url }) {
 }
 async function POST({ request, locals }) {
   const body = await request.json();
+  const nik = String(body.nik || "").trim();
+  if (nik && !validateNIK(nik))
+    return json({ error: "NIK harus 16 digit" }, { status: 400 });
+  if (Array.isArray(body.allergies)) {
+    for (const a of body.allergies) {
+      if ((a.substance_code || a.substance_display) && !VALID_ALLERGY_CATEGORIES.has(a.category)) {
+        return json({ error: "Kategori alergi wajib dipilih (Food, Medication, Environment, atau Biologic)" }, { status: 400 });
+      }
+    }
+  }
   const [{ maxNum }] = await db.select({
     maxNum: sql`COALESCE(MAX(CASE WHEN ${patients.id} ~ '^O[0-9]+$' THEN CAST(SUBSTRING(${patients.id}, 2) AS INTEGER) ELSE 0 END), 0)`
   }).from(patients);
@@ -45,7 +58,7 @@ async function POST({ request, locals }) {
   }
   const [patient] = await db.insert(patients).values({
     id: newId,
-    nik: body.nik && body.nik.trim() ? body.nik.trim() : null,
+    nik: nik || null,
     nama_lengkap: body.nama_lengkap,
     birth_date: body.birth_date,
     birthplace: body.birthplace,
@@ -89,8 +102,10 @@ async function POST({ request, locals }) {
       await db.insert(patientAllergy).values({
         patient_id: newId,
         substance_id: substanceId,
+        category: a.category,
         reaction: a.reaction_code || null,
-        reaction_display: a.reaction_display || null
+        reaction_display: a.reaction_display || null,
+        recorded_by: locals?.user?.id || null
       });
     }
   }
@@ -151,7 +166,7 @@ async function POST({ request, locals }) {
     await db.update(patients).set({ profile_document_id: doc.id }).where(eq(patients.id, newId));
     console.log(`[PDF] Patient profile PDF generated: ${filePath}`);
   } catch (pdfErr) {
-    console.error("[PDF] Failed to generate patient profile PDF:", pdfErr);
+    console.error("[PDF] Failed to generate patient profile PDF");
   }
   emitPatientEvent("patient_created", newId, { patient }, locals?.user?.id);
   return json({ patient }, { status: 201 });

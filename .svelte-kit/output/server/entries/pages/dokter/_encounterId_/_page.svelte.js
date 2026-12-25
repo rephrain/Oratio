@@ -2,6 +2,7 @@ import { c as create_ssr_component, a as subscribe, o as onDestroy, v as validat
 import { p as page } from "../../../../chunks/stores.js";
 import { c as isPatientProfileOpen, h as headerTitle, a as isSidebarHidden } from "../../../../chunks/layout.js";
 /* empty css                                                           *//* empty css                                                           *//* empty css                                                             */import { T as ToothDetailPanel } from "../../../../chunks/ToothDetailPanel.js";
+import "../../../../chunks/constants.js";
 function parseSurfaces(surfaceStr, toothNum) {
   let s = (surfaceStr || "").toUpperCase().trim();
   if (s === "")

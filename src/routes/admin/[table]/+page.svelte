@@ -476,52 +476,93 @@
 		childRecords = childRecords;
 	}
 
-	// Diff and sync child records against the API after parent is saved
+	function buildChildPayload(row, childFields, fkKey, parentId) {
+		const payload = {};
+		for (const f of childFields) {
+			if (f.readOnly || f.autoGenerate) continue;
+			if (f.key === fkKey) {
+				payload[f.key] = parentId;
+				continue;
+			}
+			const v = row[f.key];
+			if (v !== undefined && v !== "") {
+				if (f.type === "number") payload[f.key] = Number(v);
+				else if (f.type === "boolean")
+					payload[f.key] = v === true || v === "true";
+				else payload[f.key] = v;
+			} else if (v === "" && !f.required) {
+				payload[f.key] = null;
+			}
+		}
+		payload[fkKey] = parentId;
+		return payload;
+	}
+
+	function isChildPayloadEqual(a, b) {
+		const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+		for (const k of keys) {
+			if ((a[k] ?? null) !== (b[k] ?? null)) return false;
+		}
+		return true;
+	}
+
+	// Diff and sync only changed/added/deleted child records against the API after parent is saved
 	async function syncChildRecords(parentId) {
 		for (const def of CHILD_TABLE_MAP[tableName] || []) {
 			const current = childRecords[def.childTable] || [];
 			const original = childOriginalRecords[def.childTable] || [];
+			const originalById = new Map(
+				original.filter((o) => o.id).map((o) => [o.id, o]),
+			);
+			const childFields = ADMIN_TABLES[def.childTable]?.fields || [];
 
 			// Delete rows removed by user
 			const toDelete = original.filter(
-				(o) => o.id && !current.find((c) => c.id === o.id),
+				(o) => o.id && !current.some((c) => c.id === o.id),
 			);
-			for (const row of toDelete) {
-				await fetch(`/api/admin/${def.childTable}?id=${row.id}`, {
-					method: "DELETE",
-				});
-			}
 
-			// Create / update remaining rows
+			const requests = toDelete.map((row) =>
+				fetch(`/api/admin/${def.childTable}?id=${row.id}`, {
+					method: "DELETE",
+				}),
+			);
+
+			// Create new rows or update only rows whose fields actually changed
 			for (const row of current) {
-				const isExisting =
-					row.id && original.find((o) => o.id === row.id);
-				const childFields = ADMIN_TABLES[def.childTable]?.fields || [];
-				const payload = {};
-				for (const f of childFields) {
-					if (f.readOnly || f.autoGenerate) continue;
-					if (f.key === def.fkKey) {
-						payload[f.key] = parentId;
+				const existingOriginal = row.id
+					? originalById.get(row.id)
+					: null;
+				const payload = buildChildPayload(
+					row,
+					childFields,
+					def.fkKey,
+					parentId,
+				);
+
+				if (existingOriginal) {
+					const origPayload = buildChildPayload(
+						existingOriginal,
+						childFields,
+						def.fkKey,
+						parentId,
+					);
+					if (isChildPayloadEqual(payload, origPayload)) {
 						continue;
 					}
-					const v = row[f.key];
-					if (v !== undefined && v !== "") {
-						if (f.type === "number") payload[f.key] = Number(v);
-						else if (f.type === "boolean")
-							payload[f.key] = v === true || v === "true";
-						else payload[f.key] = v;
-					} else if (v === "" && !f.required) {
-						payload[f.key] = null;
-					}
+					payload.id = row.id;
 				}
-				payload[def.fkKey] = parentId;
-				if (isExisting) payload.id = row.id;
 
-				await fetch(`/api/admin/${def.childTable}`, {
-					method: isExisting ? "PUT" : "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(payload),
-				});
+				requests.push(
+					fetch(`/api/admin/${def.childTable}`, {
+						method: existingOriginal ? "PUT" : "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify(payload),
+					}),
+				);
+			}
+
+			if (requests.length > 0) {
+				await Promise.all(requests);
 			}
 		}
 	}

@@ -15,7 +15,7 @@
 	let dateTo = getTodayStr();
 	let quickRange = "month";
 
-	// View mode toggle: 'all' | 'clinical' | 'revenue'
+	// View mode toggle: 'all' | 'clinical' | 'revenue' | 'satusehat'
 	let viewMode = "all";
 
 	// Re-render charts when view mode changes (canvas elements get recreated by {#if} blocks)
@@ -1154,6 +1154,90 @@
 				}
 			});
 		}
+
+		// -- SATUSEHAT Sync Status Doughnut --
+		if (canvasRefs.satusehatStatus && analytics.satusehatStats) {
+			const ss = analytics.satusehatStats;
+			const sent = Number(ss.sent_count || 0);
+			const pending = Number(ss.pending_failed_count || 0);
+			const optedOut = Number(ss.opted_out_count || 0);
+			if (sent + pending + optedOut > 0) {
+				charts.satusehatStatus = new Chart(canvasRefs.satusehatStatus.getContext("2d"), {
+					type: "doughnut",
+					data: {
+						labels: ["Terkirim (SATUSEHAT)", "Menunggu / Gagal", "Tidak Dikirim"],
+						datasets: [{
+							data: [sent, pending, optedOut],
+							backgroundColor: ["#10b981E6", "#f59e0bE6", "#94a3b8E6"],
+							hoverBackgroundColor: ["#10b981", "#f59e0b", "#94a3b8"],
+							borderWidth: 3,
+							borderColor: "white",
+							hoverOffset: 10,
+						}]
+					},
+					options: {
+						responsive: true,
+						maintainAspectRatio: false,
+						cutout: "72%",
+						plugins: {
+							legend: {
+								position: "bottom",
+								labels: { padding: 14, usePointStyle: true, pointStyle: "circle", font: { size: 11 } }
+							},
+							tooltip: {
+								callbacks: {
+									label: (ctx) => `${ctx.label}: ${ctx.raw} encounter`
+								}
+							}
+						}
+					}
+				});
+			}
+		}
+
+		// -- SATUSEHAT Daily Sync Trend Stacked Bar --
+		if (canvasRefs.satusehatTrend && analytics.satusehatDailyTrend?.length > 0) {
+			charts.satusehatTrend = new Chart(canvasRefs.satusehatTrend.getContext("2d"), {
+				type: "bar",
+				data: {
+					labels: analytics.satusehatDailyTrend.map((d) => fmtDate(d.date)),
+					datasets: [
+						{
+							label: "Terkirim",
+							data: analytics.satusehatDailyTrend.map((d) => d.sent_count),
+							backgroundColor: "#10b981E6",
+							borderRadius: 4,
+						},
+						{
+							label: "Menunggu / Gagal",
+							data: analytics.satusehatDailyTrend.map((d) => d.pending_count),
+							backgroundColor: "#f59e0bE6",
+							borderRadius: 4,
+						},
+						{
+							label: "Tidak Dikirim",
+							data: analytics.satusehatDailyTrend.map((d) => d.opted_out_count),
+							backgroundColor: "#cbd5e1E6",
+							borderRadius: 4,
+						}
+					]
+				},
+				options: {
+					responsive: true,
+					maintainAspectRatio: false,
+					plugins: {
+						legend: {
+							position: "bottom",
+							labels: { padding: 14, usePointStyle: true, pointStyle: "circle", font: { size: 11 } }
+						}
+					},
+					scales: {
+						x: { stacked: true, grid: { display: false }, border: { display: false } },
+						y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 }, border: { display: false } }
+					}
+				}
+			});
+		}
 	}
 
 	function truncLabel(str, len = 30) {
@@ -1259,7 +1343,7 @@
 			</div>
 
 			<div class="view-toggle">
-				{#each [["all", "Semua", "M3 3v18h18M18 17V9M13 17V5M8 17v-3"], ["clinical", "Klinis", "M22 12h-4l-3 9L9 3l-3 9H2"], ["revenue", "Revenue", "M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"]] as [key, label, icon]}
+				{#each [["all", "Semua", "M3 3v18h18M18 17V9M13 17V5M8 17v-3"], ["clinical", "Klinis", "M22 12h-4l-3 9L9 3l-3 9H2"], ["revenue", "Revenue", "M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"], ["satusehat", "SATUSEHAT", "M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"]] as [key, label, icon]}
 					<button
 						class="view-btn"
 						class:active={viewMode === key}
@@ -1300,6 +1384,7 @@
 		</div>
 	{:else if analytics}
 		<!-- KPI Cards Row 1 -->
+		{#if viewMode !== "satusehat"}
 		<div class="kpi-grid">
 			<div class="kpi-card kpi-blue">
 				<div class="kpi-icon-wrap">
@@ -1669,9 +1754,10 @@
 				</div>
 			</div>
 		</div>
+		{/if}
 
 		<!-- Charts Row 1 : Volume + Status -->
-		{#if viewMode !== "revenue"}
+		{#if viewMode === "all" || viewMode === "clinical"}
 			<div class="chart-grid-2">
 				<div class="chart-card">
 					<div class="chart-header">
@@ -2230,7 +2316,7 @@
 		{/if}
 
 		<!-- Revenue Trend Line Chart -->
-		{#if viewMode !== "clinical"}
+		{#if viewMode === "all" || viewMode === "revenue"}
 			<div class="chart-grid-2">
 				<div class="chart-card" style="grid-column: 1 / -1;">
 					<div class="chart-header">
@@ -2688,7 +2774,7 @@
 		{/if}
 
 		<!-- Bottom Section: Reasons + Referrals + Form Mode + Recent -->
-		{#if viewMode !== "revenue"}
+		{#if viewMode === "all" || viewMode === "clinical"}
 			<div class="chart-grid-2">
 				<!-- Visit Reasons -->
 				<div class="chart-card">
@@ -3046,6 +3132,154 @@
 						</div>
 					{:else}
 						<div class="chart-empty">Tidak ada aktivitas</div>
+					{/if}
+				</div>
+			</div>
+		{/if}
+
+		<!-- SATUSEHAT Encounter Sync Dashboard -->
+		{#if viewMode === "all" || viewMode === "satusehat"}
+			{@const ss = analytics.satusehatStats || {}}
+			<div class="satusehat-section">
+				<div class="satusehat-section-header">
+					<div class="chart-title-wrap">
+						<div class="chart-icon-box bg-emerald">
+							<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+								<polyline points="22 4 12 14.01 9 11.01"></polyline>
+							</svg>
+						</div>
+						<div>
+							<h2 class="satusehat-section-title">Integrasi SATUSEHAT Kemenkes</h2>
+							<p class="satusehat-section-sub">Monitoring pengiriman encounter ke SATUSEHAT dan kendala yang perlu ditindaklanjuti</p>
+						</div>
+					</div>
+					<span class="chart-badge">Sync Rate Opt-in: {ss.sync_rate || 0}%</span>
+				</div>
+
+				<div class="kpi-grid satusehat-kpi-grid">
+					<div class="kpi-card kpi-emerald">
+						<div class="kpi-body">
+							<span class="kpi-label">Terkirim ke SATUSEHAT</span>
+							<span class="kpi-value">{ss.sent_count || 0}</span>
+							<span class="kpi-sub">{ss.overall_sent_rate || 0}% dari {ss.total_encounters || 0} total encounter</span>
+						</div>
+					</div>
+					<div class="kpi-card kpi-blue">
+						<div class="kpi-body">
+							<span class="kpi-label">Sync Rate (Opt-in)</span>
+							<span class="kpi-value">{ss.sync_rate || 0}%</span>
+							<span class="kpi-sub">{ss.sent_count || 0} dari {ss.opted_in_count || 0} yang dicentang kirim</span>
+						</div>
+					</div>
+					<div class="kpi-card kpi-orange">
+						<div class="kpi-body">
+							<span class="kpi-label">Belum Terkirim / Gagal</span>
+							<span class="kpi-value">{ss.pending_failed_count || 0}</span>
+							<span class="kpi-sub">{ss.missing_ihs_count || 0} terhambat IHS pasien kosong</span>
+						</div>
+					</div>
+					<div class="kpi-card kpi-purple">
+						<div class="kpi-body">
+							<span class="kpi-label">Tidak Dikirim (Opt-out)</span>
+							<span class="kpi-value">{ss.opted_out_count || 0}</span>
+							<span class="kpi-sub">{ss.no_nik_count || 0} pasien tanpa NIK</span>
+						</div>
+					</div>
+				</div>
+
+				<div class="chart-grid-2">
+					<div class="chart-card">
+						<div class="chart-header">
+							<div class="chart-title-wrap">
+								<div class="chart-icon-box bg-emerald">
+									<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a10 10 0 0 1 10 10h-10z"></path></svg>
+								</div>
+								<h3 class="chart-title">Status Pengiriman Encounter</h3>
+							</div>
+							<span class="chart-badge">Total: {ss.total_encounters || 0}</span>
+						</div>
+						<div class="chart-body chart-body-sm">
+							{#if (ss.total_encounters || 0) > 0}
+								<canvas bind:this={canvasRefs.satusehatStatus}></canvas>
+							{:else}
+								<div class="chart-empty">Belum ada encounter pada periode ini</div>
+							{/if}
+						</div>
+					</div>
+
+					<div class="chart-card">
+						<div class="chart-header">
+							<div class="chart-title-wrap">
+								<div class="chart-icon-box bg-blue">
+									<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg>
+								</div>
+								<h3 class="chart-title">Tren Harian Pengiriman SATUSEHAT</h3>
+							</div>
+						</div>
+						<div class="chart-body chart-body-sm">
+							{#if analytics.satusehatDailyTrend?.length > 0}
+								<canvas bind:this={canvasRefs.satusehatTrend}></canvas>
+							{:else}
+								<div class="chart-empty">Belum ada data harian</div>
+							{/if}
+						</div>
+					</div>
+				</div>
+
+				<div class="chart-card">
+					<div class="chart-header">
+						<div class="chart-title-wrap">
+							<div class="chart-icon-box bg-orange">
+								<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+							</div>
+							<h3 class="chart-title">Encounter Belum Terkirim ke SATUSEHAT</h3>
+						</div>
+						<span class="chart-badge">{ss.not_sent_total || 0} Belum Terkirim</span>
+					</div>
+					{#if analytics.satusehatUnsentEncounters?.length > 0}
+						<div class="satusehat-table-wrap">
+							<table class="satusehat-table">
+								<thead>
+									<tr>
+										<th>Encounter</th>
+										<th>Pasien</th>
+										<th>Tanggal</th>
+										<th>Status</th>
+										<th>Keterangan SATUSEHAT</th>
+										<th></th>
+									</tr>
+								</thead>
+								<tbody>
+									{#each analytics.satusehatUnsentEncounters as item}
+										<tr>
+											<td class="mono">{item.id}</td>
+											<td><strong>{item.patient_name || "-"}</strong></td>
+											<td>{fmtDate(item.created_at)} · {fmtTime(item.created_at)}</td>
+											<td>
+												<span class="badge {STATUS_COLORS[item.status] || 'badge-gray'} badge-sm">{item.status}</span>
+											</td>
+											<td>
+												{#if item.send_to_satusehat && !item.has_ihs}
+													<span class="ss-pill ss-pill-warn">IHS Pasien Belum Ada{item.ihs_lookup_status ? ` (${item.ihs_lookup_status})` : ""}</span>
+												{:else if item.send_to_satusehat}
+													<span class="ss-pill ss-pill-warn">Gagal / Belum Terkirim</span>
+												{:else if !item.has_nik}
+													<span class="ss-pill ss-pill-muted">Pasien Tanpa NIK</span>
+												{:else}
+													<span class="ss-pill ss-pill-muted">Tidak Dicentang Kirim</span>
+												{/if}
+											</td>
+											<td class="text-right">
+												<a href="/dokter/{item.id}" class="ss-link">Buka →</a>
+											</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+					{:else}
+						<div class="chart-empty">Semua encounter pada periode ini sudah terkirim ke SATUSEHAT</div>
 					{/if}
 				</div>
 			</div>
@@ -3800,6 +4034,95 @@
 			grid-template-columns: repeat(2, 1fr);
 		}
 	}
+	/* SATUSEHAT Analytics Section */
+	.satusehat-section {
+		margin-top: 1.5rem;
+		margin-bottom: 1.5rem;
+	}
+	.satusehat-section-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 1rem;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+	.satusehat-section-title {
+		font-size: 1.05rem;
+		font-weight: 700;
+		color: var(--gray-900);
+		margin: 0;
+	}
+	.satusehat-section-sub {
+		font-size: 0.78rem;
+		color: var(--gray-500);
+		margin: 0.15rem 0 0;
+	}
+	.satusehat-kpi-grid {
+		margin-bottom: 1.25rem;
+	}
+	.satusehat-table-wrap {
+		overflow-x: auto;
+		padding: 0.5rem 1.25rem 1.25rem;
+	}
+	.satusehat-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.82rem;
+	}
+	.satusehat-table th {
+		text-align: left;
+		padding: 0.6rem 0.75rem;
+		font-size: 0.72rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--gray-500);
+		border-bottom: 1px solid var(--gray-200);
+	}
+	.satusehat-table td {
+		padding: 0.7rem 0.75rem;
+		border-bottom: 1px solid var(--gray-100);
+		color: var(--gray-700);
+		vertical-align: middle;
+	}
+	.satusehat-table tr:last-child td {
+		border-bottom: none;
+	}
+	.satusehat-table td.mono {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 0.78rem;
+		color: var(--gray-600);
+	}
+	.ss-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.2rem 0.6rem;
+		border-radius: 999px;
+		font-size: 0.72rem;
+		font-weight: 600;
+	}
+	.ss-pill-warn {
+		background: #fef3c7;
+		color: #b45309;
+	}
+	.ss-pill-muted {
+		background: #f1f5f9;
+		color: #475569;
+	}
+	.ss-link {
+		font-size: 0.78rem;
+		font-weight: 600;
+		color: var(--primary);
+		text-decoration: none;
+	}
+	.ss-link:hover {
+		text-decoration: underline;
+	}
+	.text-right {
+		text-align: right;
+	}
+
 	@media (max-width: 900px) {
 		.kpi-grid {
 			grid-template-columns: repeat(2, 1fr);

@@ -571,6 +571,59 @@ export async function GET({ url, locals }) {
 			${prevBaseWhere}
 		`);
 
+		// 18. SATUSEHAT Encounter Sync Analytics
+		const [satusehatStats] = await db.execute(sql`
+			SELECT
+				COUNT(*)::int AS total_encounters,
+				COUNT(*) FILTER (WHERE e.satusehat_encounter_id IS NOT NULL)::int AS sent_count,
+				COUNT(*) FILTER (WHERE e.send_to_satusehat = true AND e.satusehat_encounter_id IS NULL)::int AS pending_failed_count,
+				COUNT(*) FILTER (WHERE COALESCE(e.send_to_satusehat, false) = false AND e.satusehat_encounter_id IS NULL)::int AS opted_out_count,
+				COUNT(*) FILTER (WHERE e.satusehat_encounter_id IS NULL)::int AS not_sent_total,
+				COUNT(*) FILTER (WHERE e.send_to_satusehat = true)::int AS opted_in_count,
+				COUNT(*) FILTER (WHERE e.send_to_satusehat = true AND e.satusehat_encounter_id IS NULL AND p.ihs_number IS NULL)::int AS missing_ihs_count,
+				COUNT(*) FILTER (WHERE COALESCE(e.send_to_satusehat, false) = false AND (p.nik IS NULL OR TRIM(p.nik) = ''))::int AS no_nik_count,
+				CASE WHEN COUNT(*) FILTER (WHERE e.send_to_satusehat = true) > 0
+					THEN ROUND(COUNT(*) FILTER (WHERE e.satusehat_encounter_id IS NOT NULL)::numeric / COUNT(*) FILTER (WHERE e.send_to_satusehat = true) * 100, 1)
+					ELSE 0 END AS sync_rate,
+				CASE WHEN COUNT(*) > 0
+					THEN ROUND(COUNT(*) FILTER (WHERE e.satusehat_encounter_id IS NOT NULL)::numeric / COUNT(*) * 100, 1)
+					ELSE 0 END AS overall_sent_rate
+			FROM encounters e
+			LEFT JOIN patients p ON p.id = e.patient_id
+			${baseWhere}
+		`);
+
+		const satusehatDailyTrend = await db.execute(sql`
+			SELECT
+				DATE(e.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Jakarta') AS date,
+				COUNT(*) FILTER (WHERE e.satusehat_encounter_id IS NOT NULL)::int AS sent_count,
+				COUNT(*) FILTER (WHERE e.send_to_satusehat = true AND e.satusehat_encounter_id IS NULL)::int AS pending_count,
+				COUNT(*) FILTER (WHERE COALESCE(e.send_to_satusehat, false) = false AND e.satusehat_encounter_id IS NULL)::int AS opted_out_count
+			FROM encounters e
+			${baseWhere}
+			GROUP BY DATE(e.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Jakarta')
+			ORDER BY date
+		`);
+
+		const satusehatUnsentEncounters = await db.execute(sql`
+			SELECT
+				e.id,
+				p.nama_lengkap AS patient_name,
+				e.status,
+				COALESCE(e.form_mode, 'SOAP') AS form_mode,
+				COALESCE(e.send_to_satusehat, false) AS send_to_satusehat,
+				p.ihs_lookup_status,
+				(p.nik IS NOT NULL AND TRIM(p.nik) <> '') AS has_nik,
+				(p.ihs_number IS NOT NULL AND TRIM(p.ihs_number) <> '') AS has_ihs,
+				e.created_at
+			FROM encounters e
+			LEFT JOIN patients p ON p.id = e.patient_id
+			${baseWhere}
+			AND e.satusehat_encounter_id IS NULL
+			ORDER BY COALESCE(e.send_to_satusehat, false) DESC, e.created_at DESC
+			LIMIT 15
+		`);
+
 		const calcChange = (curr, prev) => {
 			const c = Number(curr || 0);
 			const p = Number(prev || 0);
@@ -626,6 +679,9 @@ export async function GET({ url, locals }) {
 			timingStats: timingStats || {},
 			odontogramStats: odontogramStats || {},
 			recentEncounters,
+			satusehatStats: satusehatStats || {},
+			satusehatDailyTrend,
+			satusehatUnsentEncounters,
 			changes
 		});
 	} catch (err) {

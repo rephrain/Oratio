@@ -1,16 +1,16 @@
-# Graph Report - Oratio  (2026-12-25)
+# Graph Report - Oratio  (2026-12-26)
 
 ## Corpus Check
-- 185 files · ~281,059 words
+- 185 files · ~283,101 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 870 nodes · 1037 edges · 131 communities (112 shown, 19 thin omitted)
+- 882 nodes · 1064 edges · 126 communities (110 shown, 16 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 23 edges (avg confidence: 0.6)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f8707124`
+- Built from commit: `11338ea0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -29,12 +29,10 @@
 - realtimeConnection.js
 - auth.js
 - wilayah.js
-- $lib/utils/constants.js
 - What You Must Do When Invoked
 - +layout.svelte
 - satusehat.js
 - snowstorm.js
-- $lib/utils/constants.js
 - graphify reference: extra exports and benchmark
 - validators.js
 - wilayah.js
@@ -69,23 +67,20 @@
 - extraction-spec.md
 - $app/navigation
 - +page.svelte
-- +page.svelte
 - encounterLock.js
-- +page.svelte
-- +page.svelte
 - +page.svelte
 
 ## God Nodes (most connected - your core abstractions)
 1. `$lib/utils/constants.js` - 20 edges
 2. `$lib/utils/formatters.js` - 16 edges
 3. `$lib/stores/toast.js` - 13 edges
-4. `generatePatientProfilePdf()` - 12 edges
+4. `generatePatientProfilePdf()` - 13 edges
 5. `$lib/components/Forms/RichSelect.svelte` - 12 edges
 6. `What You Must Do When Invoked` - 12 edges
 7. `$lib/stores/layout.js` - 10 edges
-8. `ConnectionManager` - 10 edges
-9. `getToken()` - 10 edges
-10. `/graphify` - 10 edges
+8. `generateSoapWhoFormPdf()` - 10 edges
+9. `ConnectionManager` - 10 edges
+10. `getToken()` - 10 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `app.html Template` --conceptually_related_to--> `admin/+layout.svelte`  [INFERRED]
@@ -106,7 +101,7 @@
 - **NAS Docker Deployment Architecture** — _github_workflows_deploy_job_deploy, docker_compose_db_service, docker_compose_app_service [INFERRED 0.95]
 - **Oratio Compilation and Build Failures** — build_logs_pdfmake_error, build_log_const_tag_error, build_log2_await_error, build_output_app_css_error [INFERRED 0.85]
 
-## Communities (131 total, 19 thin omitted)
+## Communities (126 total, 16 thin omitted)
 
 ### Community 0 - "schema.js"
 Cohesion: 0.03
@@ -114,7 +109,7 @@ Nodes (79): authAuditLogs, authAuditLogsRelations, bloodTypeEnum, chatConversati
 
 ### Community 1 - "+page.svelte"
 Cohesion: 0.07
-Nodes (3): $lib/components/Odontogram/OdontogramChart.svelte, calculateAge(), formatDate()
+Nodes (4): $lib/components/UI/Modal.svelte, calculateAge(), formatDate(), $lib/components/Odontogram/ToothDetailPanel.svelte
 
 ### Community 2 - "dependencies"
 Cohesion: 0.06
@@ -125,8 +120,8 @@ Cohesion: 0.10
 Nodes (4): canSubscribe(), ConnectionManager, eventBus, RealtimeEventBus
 
 ### Community 4 - "pdfGenerator.js"
-Cohesion: 0.17
-Nodes (24): buildOdontogramMap(), calculateAge(), CITIZEN_MAP, fmt(), fmtAddress(), fmtBpStatus(), fmtCitizen(), fmtDate() (+16 more)
+Cohesion: 0.12
+Nodes (35): buildOdontogramMap(), calculateAge(), CITIZEN_MAP, discardBrowser(), enqueue(), fmt(), fmtAddress(), fmtBpStatus() (+27 more)
 
 ### Community 5 - "constants.js"
 Cohesion: 0.05
@@ -138,7 +133,7 @@ Nodes (23): autoprefixer, drizzle-kit, devDependencies, autoprefixer, drizzle-ki
 
 ### Community 7 - "+page.svelte"
 Cohesion: 0.07
-Nodes (4): $lib/components/UI/Modal.svelte, calculateAge(), formatDate(), $lib/components/Odontogram/ToothDetailPanel.svelte
+Nodes (3): $lib/components/Odontogram/OdontogramChart.svelte, calculateAge(), formatDate()
 
 ### Community 8 - "formatters.js"
 Cohesion: 0.14
@@ -179,10 +174,6 @@ Nodes (53): BLOOD_TYPE_MAP, buildAllergyIntolerancePayload(), buildConditionPayl
 ### Community 18 - "snowstorm.js"
 Cohesion: 0.50
 Nodes (7): expandValueSet(), searchAllergySubstances(), searchChiefComplaint(), searchConcepts(), searchFamilyDiseaseHistory(), searchPersonalDiseaseHistory(), searchReasonByCategory()
-
-### Community 19 - "$lib/utils/constants.js"
-Cohesion: 0.28
-Nodes (6): $lib/utils/constants.js, $lib/components/Tables/DataTable.svelte, $lib/utils/formatters.js, $lib/components/Forms/RichSelect.svelte, active, $app/stores
 
 ### Community 20 - "graphify reference: extra exports and benchmark"
 Cohesion: 0.22
@@ -253,8 +244,8 @@ Cohesion: 0.50
 Nodes (3): For --cluster-only, For --update (incremental re-extraction), graphify reference: incremental update and cluster-only
 
 ### Community 117 - "$app/navigation"
-Cohesion: 0.16
-Nodes (3): $app/navigation, $lib/components/Forms/SearchableSelect.svelte, $lib/stores/toast.js
+Cohesion: 0.05
+Nodes (15): $lib/components/Tables/AdminDataTable.svelte, $lib/components/UI/AdminModal.svelte, $lib/utils/constants.js, $lib/components/Tables/DataTable.svelte, $lib/components/UI/FileUpload.svelte, $lib/utils/formatters.js, $lib/api/geonames, $app/navigation (+7 more)
 
 ### Community 118 - "+page.svelte"
 Cohesion: 0.20
@@ -264,29 +255,25 @@ Nodes (9): codeCache, DECI, DENTAL_CODES, ensureDentalCodesSeeded(), keyFor(), l
 Cohesion: 0.16
 Nodes (7): loadEncounterLocks(), loadShifts(), loadStats(), selectEncounter(), selectReferral(), setupEncountersRealtime(), updateShift()
 
-### Community 127 - "+page.svelte"
-Cohesion: 0.40
-Nodes (3): $lib/components/Tables/AdminDataTable.svelte, $lib/components/UI/AdminModal.svelte, $lib/components/UI/FileUpload.svelte
-
 ## Knowledge Gaps
-- **265 isolated node(s):** `name`, `version`, `private`, `dev`, `build` (+260 more)
+- **268 isolated node(s):** `name`, `version`, `private`, `dev`, `build` (+263 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **19 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `$lib/utils/constants.js` connect `$lib/utils/constants.js` to `+page.svelte`, `+page.svelte`, `+page.svelte`, `+page.svelte`, `$lib/utils/constants.js`, `+layout.svelte`, `+page.svelte`, `+page.svelte`, `+page.svelte`, `+page.svelte`?**
+- **Why does `$lib/utils/constants.js` connect `$app/navigation` to `+page.svelte`, `+page.svelte`, `+page.svelte`, `+page.svelte`, `+layout.svelte`, `+page.svelte`?**
   _High betweenness centrality (0.017) - this node is a cross-community bridge._
-- **Why does `$lib/stores/toast.js` connect `$app/navigation` to `+page.svelte`, `+page.svelte`, `+page.svelte`, `+page.svelte`, `$lib/utils/constants.js`, `$lib/utils/constants.js`, `+page.svelte`, `+page.svelte`, `+page.svelte`?**
+- **Why does `$lib/stores/toast.js` connect `$app/navigation` to `+page.svelte`, `+page.svelte`, `+page.svelte`, `+page.svelte`?**
   _High betweenness centrality (0.006) - this node is a cross-community bridge._
-- **Why does `$lib/utils/formatters.js` connect `$lib/utils/constants.js` to `+page.svelte`, `+page.svelte`, `+page.svelte`, `+layout.svelte`, `$app/navigation`, `+page.svelte`?**
+- **Why does `$lib/utils/formatters.js` connect `$app/navigation` to `+page.svelte`, `+page.svelte`, `+page.svelte`, `+layout.svelte`, `+page.svelte`?**
   _High betweenness centrality (0.004) - this node is a cross-community bridge._
 - **What connects `name`, `version`, `private` to the rest of the system?**
-  _265 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _268 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `schema.js` be split into smaller, more focused modules?**
   _Cohesion score 0.025 - nodes in this community are weakly interconnected._
 - **Should `+page.svelte` be split into smaller, more focused modules?**
-  _Cohesion score 0.07142857142857142 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06896551724137931 - nodes in this community are weakly interconnected._
 - **Should `dependencies` be split into smaller, more focused modules?**
   _Cohesion score 0.06060606060606061 - nodes in this community are weakly interconnected._

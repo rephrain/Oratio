@@ -1616,7 +1616,7 @@
 										> Medical Background
 									</h4>
 								</header>
-								<div class="grid grid-cols-2 gap-3 mb-4">
+								<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
 									<div
 										class="p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-center justify-between"
 									>
@@ -1944,7 +1944,7 @@
 						</div>
 					</div>
 
-					<div class="grid grid-cols-2 gap-6 mb-6">
+					<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
 						<div class="space-y-2">
 							<label
 								class="text-sm font-bold flex items-center gap-2"
@@ -3617,7 +3617,7 @@
 			<!-- Patient Context Sidebar -->
 			{#if showSidebar}
 				<aside
-					class="w-[480px] shrink-0 border-l border-slate-200 bg-white ml-2 rounded-2xl shadow-sm overflow-hidden flex flex-col h-[calc(100vh-140px)] sticky top-[80px]"
+					class="fixed inset-0 z-50 xl:static xl:z-auto w-full xl:w-[440px] 2xl:w-[480px] shrink-0 xl:border-l border-slate-200 bg-white xl:ml-2 xl:rounded-2xl shadow-xl xl:shadow-sm overflow-hidden flex flex-col h-full xl:h-[calc(100vh-140px)] xl:sticky xl:top-[80px]"
 				>
 					<!-- Header -->
 					<div

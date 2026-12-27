@@ -280,7 +280,7 @@
 	<title>CSV Import — Admin — Oratio Clinic</title>
 </svelte:head>
 
-<div class="p-8 space-y-8 overflow-y-auto custom-scrollbar">
+<div class="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 overflow-y-auto custom-scrollbar">
 	<div class="flex items-end justify-between">
 		<div>
 			<h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight mb-2">

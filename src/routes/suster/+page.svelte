@@ -854,12 +854,11 @@
 
 							<!-- svelte-ignore a11y-click-events-have-key-events // svelte-ignore a11y-no-static-element-interactions -->
 							<div
-								class="bg-white p-6 rounded-2xl shadow-sm border overflow-hidden transition-all cursor-pointer relative shrink-0 snap-start
+								class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border overflow-hidden transition-all cursor-pointer relative shrink-0 snap-start w-[280px] sm:w-[340px]
 									{selectedEncounterData?.encounter?.id === row.encounter?.id
 									? config.ring
 									: 'border-slate-100 hover:shadow-md'}
 									{lockInfo && !lockInfo.isMe ? 'opacity-60' : ''}"
-								style="min-width: 340px; width: 340px;"
 								on:click={() => selectEncounter(row)}
 							>
 								<!-- Lock indicator -->
@@ -1500,7 +1499,7 @@
 							</h4>
 						</header>
 
-						<div class="grid grid-cols-2 gap-3 mb-4">
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
 							<!-- Blood Type -->
 							<div
 								class="p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-center justify-between"

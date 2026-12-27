@@ -1,6 +1,45 @@
 import fs from "fs";
 import path from "path";
+import os from "os";
 import puppeteer from "puppeteer";
+const PDF_PLACEHOLDER_MODE = process.env.PDF_PLACEHOLDER !== "0";
+function buildPlaceholderPdf() {
+  const esc = (s) => s.replace(/[\\()]/g, "\\$&");
+  const content = "BT /F1 22 Tf 60 760 Td (" + esc("Document temporarily unavailable") + ") Tj ET\nBT /F1 12 Tf 60 725 Td (" + esc("PDF generation is currently being upgraded.") + ") Tj ET\nBT /F1 12 Tf 60 705 Td (" + esc("Please try again later or contact the clinic administrator.") + ") Tj ET\nBT /F1 9 Tf 60 60 Td (" + esc("ORATIO CLINIC - placeholder document") + ") Tj ET\n";
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(content, "latin1")} >>
+stream
+${content}endstream`
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets = [];
+  objs.forEach((body, i) => {
+    offsets.push(Buffer.byteLength(out, "latin1"));
+    out += `${i + 1} 0 obj
+${body}
+endobj
+`;
+  });
+  const xref = Buffer.byteLength(out, "latin1");
+  out += `xref
+0 ${objs.length + 1}
+0000000000 65535 f 
+`;
+  offsets.forEach((o) => {
+    out += String(o).padStart(10, "0") + " 00000 n \n";
+  });
+  out += `trailer
+<< /Size ${objs.length + 1} /Root 1 0 R >>
+startxref
+${xref}
+%%EOF`;
+  return Buffer.from(out, "latin1");
+}
+const PLACEHOLDER_PDF = buildPlaceholderPdf();
 const PDF_JOB_TIMEOUT_MS = Number(process.env.PDF_JOB_TIMEOUT_MS) || 9e4;
 const PDF_PAGE_OPTIONS = {
   format: "A4",
@@ -12,30 +51,65 @@ let queueTail = Promise.resolve();
 function isAlive(b) {
   return !!b && (typeof b.connected === "boolean" ? b.connected : b.isConnected());
 }
+const PDF_MAX_JOBS_PER_BROWSER = Number(process.env.PDF_MAX_JOBS_PER_BROWSER) || 200;
+const PDF_IDLE_CLOSE_MS = process.env.PDF_IDLE_CLOSE_MS !== void 0 ? Number(process.env.PDF_IDLE_CLOSE_MS) : 15 * 60 * 1e3;
+let jobsOnBrowser = 0;
+let idleTimer = null;
 async function getBrowser() {
   if (isAlive(sharedBrowser))
     return sharedBrowser;
   await discardBrowser();
-  const b = await puppeteer.launch({
-    headless: "new",
-    args: [
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
-      "--disable-dev-shm-usage",
-      "--disable-gpu"
-    ],
-    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || void 0
-  });
+  const t0 = Date.now();
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "oratio-pdf-"));
+  const cleanup = () => {
+    try {
+      fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+    }
+  };
+  let b;
+  try {
+    b = await puppeteer.launch({
+      headless: "new",
+      userDataDir: profileDir,
+      args: [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-dev-shm-usage",
+        "--disable-gpu",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-extensions",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-default-apps",
+        "--disable-sync",
+        "--disable-translate",
+        "--metrics-recording-only",
+        "--mute-audio"
+      ],
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || void 0
+    });
+  } catch (err) {
+    cleanup();
+    console.error(`[PDF] Chromium launch FAILED after ${Date.now() - t0}ms:`, err?.message || err);
+    throw err;
+  }
   b.on("disconnected", () => {
     if (sharedBrowser === b)
       sharedBrowser = null;
+    cleanup();
   });
   sharedBrowser = b;
+  jobsOnBrowser = 0;
+  console.log(`[PDF] Chromium launched in ${Date.now() - t0}ms`);
   return b;
 }
 async function discardBrowser() {
+  clearTimeout(idleTimer);
   const b = sharedBrowser;
   sharedBrowser = null;
+  jobsOnBrowser = 0;
   if (!b)
     return;
   try {
@@ -47,6 +121,16 @@ async function discardBrowser() {
   } catch {
   }
 }
+function scheduleIdleClose() {
+  clearTimeout(idleTimer);
+  if (!PDF_IDLE_CLOSE_MS)
+    return;
+  idleTimer = setTimeout(() => {
+    enqueue(() => discardBrowser()).catch(() => {
+    });
+  }, PDF_IDLE_CLOSE_MS);
+  idleTimer.unref?.();
+}
 function enqueue(job) {
   const run = queueTail.then(() => job());
   queueTail = run.catch(() => {
@@ -55,10 +139,13 @@ function enqueue(job) {
 }
 function withPdfPage(fn) {
   return enqueue(async () => {
+    clearTimeout(idleTimer);
+    const t0 = Date.now();
     const browser = await getBrowser();
     const page = await browser.newPage();
     let timer;
     let timedOut = false;
+    let ok = false;
     try {
       page.on("requestfailed", (req) => console.error("[PDF REQUEST FAILED]", req.url(), req.failure()?.errorText || ""));
       page.on("response", (res) => {
@@ -71,17 +158,39 @@ function withPdfPage(fn) {
           reject(new Error(`PDF job timed out after ${PDF_JOB_TIMEOUT_MS}ms`));
         }, PDF_JOB_TIMEOUT_MS);
       });
-      return await Promise.race([fn(page), timeout]);
+      const result = await Promise.race([fn(page), timeout]);
+      ok = true;
+      return result;
     } finally {
       clearTimeout(timer);
-      if (timedOut) {
+      jobsOnBrowser++;
+      if (timedOut || jobsOnBrowser >= PDF_MAX_JOBS_PER_BROWSER) {
         await discardBrowser();
       } else {
         await page.close().catch(() => {
         });
       }
+      console.log(`[PDF] job ${ok ? "ok" : "FAILED"} in ${Date.now() - t0}ms`);
+      scheduleIdleClose();
     }
   });
+}
+function warmPdfBrowser() {
+  if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION)
+    return Promise.resolve();
+  return enqueue(async () => {
+    const t0 = Date.now();
+    const browser = await getBrowser();
+    const page = await browser.newPage();
+    try {
+      await page.setContent("<html><body>warm</body></html>", { waitUntil: "load", timeout: 3e4 });
+    } finally {
+      await page.close().catch(() => {
+      });
+    }
+    console.log(`[PDF] warm-up done in ${Date.now() - t0}ms`);
+    scheduleIdleClose();
+  }).catch((err) => console.error("[PDF] warm-up failed:", err?.message || err));
 }
 process.once("exit", () => {
   try {
@@ -172,10 +281,13 @@ function getLogoBase64() {
     return "https://lh3.googleusercontent.com/aida/ADBb0ugkoJjiR39Et5_D-3ACRzFJ3c7tkkvDC9e3c8DrpH2lFk8Zfafuf2HWT87RZCWcXPR3nkZNHF560v1IwKPSSFTWG8UtDyAMysKE8eze6BXIJX5R3BT0QpSECwr34llkij_v2xFaJuMf9VssrP-o_eHOW_UbxnsvHM9ZKscc_h0UjpuWjIVxSXgpUKeZz2Zwjf70Ugbn3hrwrcWfKFPYsuVJaZG9V8n3l2zhNqQfOuCYdC7jevVoakaMq9bhSxNqf9CMh-B8GzOHRw";
   return "data:image/png;base64," + fs.readFileSync(p).toString("base64");
 }
+const DISABLE_PDF_GENERATION = false;
 Buffer.from(
   "%PDF-1.4\n1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj\n3 0 obj <</Type /Page /Parent 2 0 R /Resources <<>> /MediaBox [0 0 612 792]>> endobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000052 00000 n \n0000000111 00000 n \ntrailer <</Size 4 /Root 1 0 R>>\nstartxref\n190\n%%EOF"
 );
 async function generatePatientProfilePdf(data) {
+  if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION)
+    return PLACEHOLDER_PDF;
   const { patient, allergies = [], diseases = [], medications = [] } = data;
   const logo = getLogoBase64();
   const bpStatus = fmtBpStatus(patient.tekanan_darah);
@@ -748,6 +860,8 @@ async function generatePatientProfilePdf(data) {
   });
 }
 async function generateSoapFormPdf(data) {
+  if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION)
+    return PLACEHOLDER_PDF;
   const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], rxText } = data;
   const logo = getLogoBase64();
   const sysRef = `ORATIO-CLINIC-ENC-${encounter.id}`;
@@ -1362,6 +1476,8 @@ function renderOdontogramChartHtml(odontogramMap) {
     </div>`;
 }
 async function generateSoapWhoFormPdf(data) {
+  if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION)
+    return PLACEHOLDER_PDF;
   const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], rxText, odontograms = [], odontogramDetails = [] } = data;
   const logo = getLogoBase64();
   const sysRef = `ORATIO-CLINIC-WHO-${encounter.id}`;
@@ -1844,6 +1960,8 @@ async function generateSoapWhoFormPdf(data) {
   });
 }
 async function generatePaymentReceiptPdf(data) {
+  if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION)
+    return PLACEHOLDER_PDF;
   const { payment, encounter, patient, doctor, cashier, items = [] } = data;
   const logo = getLogoBase64();
   const sysRef = `INV-${(/* @__PURE__ */ new Date()).getFullYear()}-${payment.id.toString().split("-")[0].toUpperCase()}`;
@@ -2076,5 +2194,6 @@ export {
   generateSoapFormPdf as a,
   generatePatientProfilePdf as b,
   generatePaymentReceiptPdf as c,
-  generateSoapWhoFormPdf as g
+  generateSoapWhoFormPdf as g,
+  warmPdfBrowser as w
 };

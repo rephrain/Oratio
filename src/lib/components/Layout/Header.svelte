@@ -1,5 +1,5 @@
 <script>
-	import { isSidebarOpen, isSidebarHidden, headerTitle, isPatientProfileOpen, isProfileModalOpen } from '$lib/stores/layout.js';
+	import { isSidebarOpen, isSidebarHidden, isMobileSidebarOpen, headerTitle, isPatientProfileOpen, isProfileModalOpen } from '$lib/stores/layout.js';
 	import { logout } from '$lib/stores/auth.js';
 	import { isChatOpen, unreadCount, chatView } from '$lib/stores/chat.js';
 	import { isNotificationOpen, unreadNotificationCount } from '$lib/stores/notifications.js';
@@ -14,20 +14,29 @@
 </script>
 
 <header 
-	class="top-header transition-all duration-300" 
-	style="padding-left: {$isSidebarHidden ? 'var(--space-8)' : ($isSidebarOpen ? 'calc(260px + var(--space-8))' : 'calc(80px + var(--space-8))')}; padding-right: var(--space-8);"
+	class="top-header transition-all duration-300"
 >
-	<div class="flex-1 max-w-2xl">
+	<div class="flex items-center gap-3 flex-1 min-w-0 max-w-2xl">
+		{#if !$isSidebarHidden}
+			<button
+				type="button"
+				class="lg:hidden p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+				on:click={() => ($isMobileSidebarOpen = !$isMobileSidebarOpen)}
+				aria-label="Toggle navigation menu"
+			>
+				<span class="material-symbols-outlined">menu</span>
+			</button>
+		{/if}
 		{#if $headerTitle}
-			<button class="text-left focus:outline-none hover:opacity-80 transition-opacity group cursor-pointer flex items-center gap-2" on:click={() => ($isPatientProfileOpen = !$isPatientProfileOpen)}>
-				<h1 class="text-lg font-bold text-slate-800 group-hover:text-primary transition-colors m-0 leading-none">{$headerTitle}</h1>
-				<span class="material-symbols-outlined text-slate-400 group-hover:text-primary transition-colors text-sm">info</span>
+			<button class="text-left focus:outline-none hover:opacity-80 transition-opacity group cursor-pointer flex items-center gap-2 min-w-0" on:click={() => ($isPatientProfileOpen = !$isPatientProfileOpen)}>
+				<h1 class="text-base sm:text-lg font-bold text-slate-800 group-hover:text-primary transition-colors m-0 leading-none truncate">{$headerTitle}</h1>
+				<span class="material-symbols-outlined text-slate-400 group-hover:text-primary transition-colors text-sm shrink-0">info</span>
 			</button>
 		{/if}
 	</div>
-	<div class="flex items-center gap-6">
+	<div class="flex items-center gap-2 sm:gap-4 lg:gap-6 shrink-0">
 		<ConnectionStatus />
-		<div class="flex items-center gap-4">
+		<div class="flex items-center gap-1 sm:gap-3 lg:gap-4">
 			{#if user?.role === 'admin'}
 				<button 
 					class="p-2 text-slate-500 hover:bg-slate-100 rounded-full transition-colors focus:outline-none relative" 
@@ -61,7 +70,7 @@
 				on:click={() => (showProfileMenu = !showProfileMenu)}
 				on:blur={() => setTimeout(() => (showProfileMenu = false), 200)}
 			>
-				<div class="text-right">
+				<div class="text-right hidden sm:block">
 					<p class="text-sm font-semibold text-slate-900 leading-none">{user?.name || "User"}</p>
 					<p class="text-xs text-slate-500 mt-1 capitalize">{user?.role || "user"}</p>
 				</div>

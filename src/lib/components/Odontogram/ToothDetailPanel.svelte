@@ -268,7 +268,7 @@
 							on:select={(e) => handleKeadaanChange(e.detail.value)}
 						/>
 					</div>
-					<div class="grid grid-cols-2 gap-4">
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div>
 							<label class="text-sm font-bold text-slate-700 block mb-1">Protesa {t.protesa ? '✓' : ''}</label>
 							<RichSelect

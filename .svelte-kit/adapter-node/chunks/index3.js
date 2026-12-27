@@ -257,6 +257,33 @@ const odontogramProcedures = pgTable("odontogram_procedures", {
 }, (table) => ({
   uniqueToothProcedure: unique("uq_tooth_icd9cm").on(table.tooth_id, table.icd9cm_id)
 }));
+const encounterDiagnoses = pgTable("encounter_diagnoses", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  encounter_id: varchar("encounter_id", { length: 30 }).notNull().references(() => encounters.id, { onDelete: "cascade" }),
+  icd10_id: uuid("icd10_id").notNull().references(() => terminologyMaster.id, { onDelete: "cascade" }),
+  is_primary: boolean("is_primary").default(false).notNull(),
+  diagnosis_role: varchar("diagnosis_role", { length: 20 }),
+  // CC, AD, DD, CM, pre-op, post-op, billing
+  satusehat_id: uuid("satusehat_id"),
+  satusehat_sent_at: timestamp("satusehat_sent_at"),
+  created_at: timestamp("created_at").defaultNow().notNull()
+}, (table) => ({
+  uniqueEncounterDiagnosis: unique("uq_encounter_icd10").on(table.encounter_id, table.icd10_id)
+}));
+const encounterProcedures = pgTable("encounter_procedures", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  encounter_id: varchar("encounter_id", { length: 30 }).notNull().references(() => encounters.id, { onDelete: "cascade" }),
+  icd9cm_id: uuid("icd9cm_id").notNull().references(() => terminologyMaster.id, { onDelete: "cascade" }),
+  status: varchar("status", { length: 20 }).default("completed"),
+  // preparation | in-progress | completed | not-done | entered-in-error
+  performed_at: timestamp("performed_at"),
+  performed_by: uuid("performed_by").references(() => users.id),
+  satusehat_id: uuid("satusehat_id"),
+  satusehat_sent_at: timestamp("satusehat_sent_at"),
+  created_at: timestamp("created_at").defaultNow().notNull()
+}, (table) => ({
+  uniqueEncounterProcedure: unique("uq_encounter_icd9cm").on(table.encounter_id, table.icd9cm_id)
+}));
 const encounterEducation = pgTable("encounter_education", {
   id: uuid("id").defaultRandom().primaryKey(),
   encounter_id: varchar("encounter_id", { length: 30 }).notNull().references(() => encounters.id, { onDelete: "cascade" }),
@@ -288,7 +315,7 @@ const encounterReferrals = pgTable("encounter_referrals", {
   satusehat_id: uuid("satusehat_id"),
   encounter_id: varchar("encounter_id", { length: 30 }).notNull().references(() => encounters.id, { onDelete: "cascade" }),
   follow_up_type: varchar("follow_up_type", { length: 20 }).default("control"),
-  // control | referral | admission
+  // control | referral
   target_doctor_id: uuid("target_doctor_id").references(() => users.id),
   doctor_code: varchar("doctor_code", { length: 10 }).notNull(),
   referral_date: date("referral_date").notNull(),
@@ -518,6 +545,15 @@ const documentsRelations = relations(documents, ({ one }) => ({
 const statusHistoryRelations = relations(statusHistory, ({ one }) => ({
   encounter: one(encounters, { fields: [statusHistory.encounter_id], references: [encounters.id] })
 }));
+const encounterDiagnosesRelations = relations(encounterDiagnoses, ({ one }) => ({
+  encounter: one(encounters, { fields: [encounterDiagnoses.encounter_id], references: [encounters.id] }),
+  icd10: one(terminologyMaster, { fields: [encounterDiagnoses.icd10_id], references: [terminologyMaster.id] })
+}));
+const encounterProceduresRelations = relations(encounterProcedures, ({ one }) => ({
+  encounter: one(encounters, { fields: [encounterProcedures.encounter_id], references: [encounters.id] }),
+  icd9cm: one(terminologyMaster, { fields: [encounterProcedures.icd9cm_id], references: [terminologyMaster.id] }),
+  performer: one(users, { fields: [encounterProcedures.performed_by], references: [users.id] })
+}));
 const encounterOdontogramsRelations = relations(encounterOdontograms, ({ one, many }) => ({
   encounter: one(encounters, { fields: [encounterOdontograms.encounter_id], references: [encounters.id] }),
   teeth: many(odontogramTeeth)
@@ -621,6 +657,8 @@ const schema = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProper
   doctorSusterRelations,
   documents,
   documentsRelations,
+  encounterDiagnoses,
+  encounterDiagnosesRelations,
   encounterEducation,
   encounterItems,
   encounterItemsRelations,
@@ -628,6 +666,8 @@ const schema = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProper
   encounterOdontogramsRelations,
   encounterPrescriptions,
   encounterPrescriptionsRelations,
+  encounterProcedures,
+  encounterProceduresRelations,
   encounterReferrals,
   encounterReferralsRelations,
   encounterStatusEnum,
@@ -693,9 +733,11 @@ export {
   chatConversations as D,
   chatMessages as E,
   satusehatDentalCodes as F,
-  encounterEducation as G,
-  satusehatObservations as H,
-  authAuditLogs as I,
+  encounterDiagnoses as G,
+  encounterProcedures as H,
+  encounterEducation as I,
+  satusehatObservations as J,
+  authAuditLogs as K,
   notificationReads as a,
   doctorItems as b,
   patientDiseaseHistory as c,

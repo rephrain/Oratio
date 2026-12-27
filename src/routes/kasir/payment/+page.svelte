@@ -223,7 +223,7 @@
 	<title>Pembayaran — Oratio Clinic</title>
 </svelte:head>
 
-<div class="p-8 space-y-8 max-w-6xl mx-auto">
+<div class="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 max-w-6xl mx-auto">
 	<!-- Page Title -->
 	<div class="flex items-end justify-between">
 		<div>

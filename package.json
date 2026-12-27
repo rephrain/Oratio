@@ -35,5 +35,13 @@
     "postgres": "^3.4.0",
     "puppeteer": "^24.40.0"
   },
-  "type": "module"
+  "type": "module",
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "@sveltejs/kit@1.30.4": true,
+    "argon2@0.44.0": true,
+    "fsevents@2.3.3": true,
+    "puppeteer@24.40.0": true
+  }
 }

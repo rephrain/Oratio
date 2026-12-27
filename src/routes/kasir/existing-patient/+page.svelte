@@ -262,7 +262,7 @@
 	<title>Pasien Lama — Oratio Clinic</title>
 </svelte:head>
 
-<div class="p-8 max-w-5xl mx-auto space-y-8">
+<div class="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6 sm:space-y-8">
 	<div class="mb-8 flex justify-between items-end">
 		<div>
 			<h2 class="text-3xl font-black text-slate-900 tracking-tight">
@@ -481,7 +481,7 @@
 							>
 							Medical Background
 						</h4>
-						<div class="grid grid-cols-2 gap-3 mb-4">
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
 							<!-- Blood Type -->
 							<div
 								class="p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-center justify-between"
@@ -779,7 +779,7 @@
 				</h3>
 
 				<div
-					class="bg-white p-8 rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 space-y-6"
+					class="bg-white p-4 sm:p-8 rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 space-y-6"
 				>
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
 						<!-- Doctor Selection -->

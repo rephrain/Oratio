@@ -653,7 +653,7 @@
     <title>Pasien Baru — Oratio Clinic</title>
 </svelte:head>
 
-<div class="p-8 max-w-5xl mx-auto">
+<div class="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto">
     <div class="mb-8">
         <h2 class="text-3xl font-black text-slate-900 tracking-tight">
             Registrasi Pasien Baru
@@ -1084,7 +1084,7 @@
                         Info Medis & Vitals
                     </h3>
                 </div>
-                <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                     <div>
                         <RichSelect
                             label="Gol. Darah"

@@ -179,7 +179,7 @@
 
 <div class="h-full flex flex-col">
 	<!-- Summary Bar -->
-	<div class="flex gap-4 mb-8 shrink-0">
+	<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6 sm:mb-8 shrink-0">
 		<div
 			class="flex-1 min-w-[200px] bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4"
 		>
@@ -349,7 +349,7 @@
 			<div
 				class="bg-white rounded-b-xl border border-slate-200 shadow-sm overflow-hidden flex-1 flex flex-col"
 			>
-				<div class="overflow-y-auto custom-scrollbar flex-1">
+				<div class="overflow-auto custom-scrollbar flex-1">
 					<table class="w-full text-left text-sm whitespace-nowrap">
 						<thead
 							class="bg-slate-50 border-b border-slate-200 sticky top-0 z-10"

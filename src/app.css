@@ -3,6 +3,7 @@
    Role-specific palettes + shared tokens
    ============================================ */
 
+@layer app {
 /* === CSS Custom Properties (Design Tokens) === */
 :root {
   /* Typography */
@@ -699,8 +700,8 @@ tbody tr:last-child td {
   box-shadow: var(--shadow-lg);
   background: white;
   border-left: 4px solid;
-  min-width: 320px;
-  max-width: 480px;
+  min-width: min(320px, calc(100vw - 2rem));
+  max-width: min(480px, calc(100vw - 2rem));
   animation: slideIn var(--transition-slow);
 }
 
@@ -891,7 +892,8 @@ tbody tr:last-child td {
 .top-header {
   background: white;
   border-bottom: 1px solid var(--border-color);
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-4) var(--space-8);
+  padding-left: calc(260px + var(--space-8));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -902,6 +904,14 @@ tbody tr:last-child td {
   width: 100%;
   z-index: 50;
   height: 4rem; /* Match h-16 in Header.svelte */
+}
+
+.sidebar-collapsed .top-header {
+  padding-left: calc(80px + var(--space-8));
+}
+
+.sidebar-hidden .top-header {
+  padding-left: var(--space-8);
 }
 
 .page-content {
@@ -1428,8 +1438,30 @@ tbody tr:last-child td {
     transform: translateX(0);
   }
 
-  .main-content {
+  .sidebar-collapsed .sidebar {
+    width: 260px;
+  }
+
+  .sidebar-collapsed .sidebar-link {
+    justify-content: flex-start;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .sidebar-collapsed .sidebar-link-text,
+  .sidebar-collapsed .sidebar-section {
+    display: block;
+  }
+
+  .main-content,
+  .sidebar-collapsed .main-content {
     margin-left: 0;
+  }
+
+  .top-header,
+  .sidebar-collapsed .top-header,
+  .sidebar-hidden .top-header {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
   }
 
   .queue-board {
@@ -1460,6 +1492,12 @@ tbody tr:last-child td {
 
   .page-content {
     padding: var(--space-4);
+  }
+
+  .summary-bar {
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
   }
 }
 
@@ -1569,4 +1607,5 @@ tbody tr:last-child td {
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(156, 163, 175, 0.3) transparent;
+}
 }

@@ -265,9 +265,9 @@
 	];
 </script>
 
-<div class="h-full flex flex-col">
+<div class="min-h-full xl:h-full flex flex-col">
 	<!-- Summary Bar -->
-	<div class="flex gap-4 mb-8 shrink-0">
+	<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6 sm:mb-8 shrink-0">
 		<div
 			class="flex-1 min-w-[200px] bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4"
 		>
@@ -345,15 +345,15 @@
 	</div>
 
 	<!-- View Switcher & Title -->
-	<div class="flex items-center justify-between mb-6 shrink-0">
+	<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 shrink-0">
 		<div>
 			<h2 class="text-xl font-bold text-slate-900">Queue Management</h2>
 			<p class="text-sm text-slate-500">
 				Manage real-time patient status and flow
 			</p>
 		</div>
-		<div class="flex items-center gap-4">
-			<div class="w-64">
+		<div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+			<div class="w-full sm:w-56">
 				<RichSelect
 					placeholder="All Doctors"
 					options={doctorOptions}
@@ -407,7 +407,7 @@
 	{:else if viewMode === "board"}
 		<!-- Kanban Board -->
 		<div
-			class="grid grid-cols-4 gap-6 min-h-[600px] flex-1 overflow-hidden"
+			class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 flex-1 min-h-0 xl:overflow-hidden"
 		>
 			{#each queueData as column}
 				{@const colLower = column.label.toLowerCase()}
@@ -685,7 +685,7 @@
 			<div
 				class="bg-white rounded-b-xl border border-slate-200 shadow-sm overflow-hidden flex-1 flex flex-col"
 			>
-				<div class="overflow-y-auto custom-scrollbar flex-1">
+				<div class="overflow-auto custom-scrollbar flex-1">
 					<table class="w-full text-left text-sm whitespace-nowrap">
 						<thead
 							class="bg-slate-50 border-b border-slate-200 sticky top-0 z-10"

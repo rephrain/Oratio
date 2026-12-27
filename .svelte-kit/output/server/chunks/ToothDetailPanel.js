@@ -1,6 +1,7 @@
-import { c as create_ssr_component, d as createEventDispatcher, f as add_attribute, e as escape, g as each, v as validate_component } from "./ssr.js";
+import { c as create_ssr_component, d as createEventDispatcher, f as add_attribute, e as escape, v as validate_component, g as each } from "./ssr.js";
 import { S as SearchableSelect } from "./SearchableSelect.js";
-import { K as KEADAAN, P as PROTESA, B as BAHAN_PROTESA, R as RESTORASI, c as BAHAN_RESTORASI, D as DIAGNOSIS_ROLES } from "./constants.js";
+import { R as RichSelect } from "./RichSelect.js";
+import { K as KEADAAN, P as PROTESA, B as BAHAN_PROTESA, R as RESTORASI, d as BAHAN_RESTORASI, D as DIAGNOSIS_ROLES } from "./constants.js";
 const SingleToothMap = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let isLower;
   let isRightSideOfMouth;
@@ -168,6 +169,37 @@ const ToothDetailPanel = create_ssr_component(($$result, $$props, $$bindings, sl
       label: "Entered in Error"
     }
   ];
+  const keadaanOptions = [
+    { value: "", label: "-- Pilih Keadaan --" },
+    ...KEADAAN.map((k) => ({ value: k.key, label: k.label }))
+  ];
+  const protesaOptions = [
+    { value: "", label: "-- Tidak Ada --" },
+    ...PROTESA.map((k) => ({ value: k.key, label: k.label }))
+  ];
+  const bahanProtesaOptions = [
+    { value: "", label: "-- Tidak Ada --" },
+    ...BAHAN_PROTESA.map((k) => ({ value: k.key, label: k.label }))
+  ];
+  const restorasiOptions = [
+    { value: "", label: "-- Pilih Jenis --" },
+    ...RESTORASI.map((r) => ({ value: r.key, label: r.label }))
+  ];
+  const bahanRestorasiOptions = [
+    { value: "", label: "-- Pilih Bahan --" },
+    ...BAHAN_RESTORASI.map((r) => ({ value: r.key, label: r.label }))
+  ];
+  const diagnosisRoleOptions = [
+    {
+      value: "",
+      label: "Role: Auto (konteks klinis)"
+    },
+    ...DIAGNOSIS_ROLES.map((role) => ({
+      value: role.code,
+      label: role.code,
+      sublabel: role.display
+    }))
+  ];
   let { show = false } = $$props;
   let { initialData = {} } = $$props;
   let { searchIcd10Fn = null } = $$props;
@@ -221,21 +253,60 @@ const ToothDetailPanel = create_ssr_component(($$result, $$props, $$bindings, sl
       }
     }
     $$rendered = `${show ? `   <div class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm transition-opacity"></div>  <div class="fixed top-0 right-0 z-50 w-full max-w-lg h-full bg-slate-50 shadow-2xl flex flex-col transform transition-transform border-l border-slate-200"><div class="bg-white px-6 py-5 flex items-center justify-between border-b border-slate-200 shadow-sm shrink-0"><h2 class="text-xl font-bold text-slate-800 flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center border border-primary/20">${escape(t.tooth_number)}</div>
-				Detail Gigi</h2> <button class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 transition-colors" data-svelte-h="svelte-17vw4w9"><span class="material-symbols-outlined text-[20px]">close</span></button></div>  <div class="flex-1 overflow-y-auto px-6 py-6 space-y-6 custom-scrollbar"> <section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><h3 class="text-xs font-bold uppercase tracking-widest text-slate-400 mb-4" data-svelte-h="svelte-1njeaze">Level 1: Kondisi Global</h3> <div class="space-y-4"><div><label class="text-sm font-bold text-slate-700 block mb-1" data-svelte-h="svelte-pgf17c">Keadaan (Kondisi Utama)</label> <select class="${"w-full rounded-xl border-slate-200 text-sm focus:border-primary shadow-sm " + escape(
-      isTerminal ? "bg-red-50 text-red-700 border-red-200 font-bold" : "",
-      true
-    )}"${add_attribute("value", t.keadaan, 0)}><option value="" data-svelte-h="svelte-7j6zt5">-- Pilih Keadaan --</option>${each(KEADAAN, (k) => {
-      return `<option${add_attribute("value", k.key, 0)}>${escape(k.label)}</option>`;
-    })}</select></div> <div class="grid grid-cols-2 gap-4"><div><label class="text-sm font-bold text-slate-700 block mb-1">Protesa ${escape(t.protesa ? "✓" : "")}</label> <select class="w-full rounded-xl border-slate-200 text-sm focus:border-primary shadow-sm"${add_attribute("value", t.protesa, 0)}><option value="" data-svelte-h="svelte-pyirq7">-- Tidak Ada --</option>${each(PROTESA, (k) => {
-      return `<option${add_attribute("value", k.key, 0)}>${escape(k.label)}</option>`;
-    })}</select></div> <div><label class="text-sm font-bold text-slate-700 block mb-1" data-svelte-h="svelte-1qlbjnj">Bahan Protesa</label> <select class="w-full rounded-xl border-slate-200 text-sm focus:border-primary shadow-sm disabled:bg-slate-100 disabled:text-slate-400"${add_attribute("value", t.bahan_protesa, 0)} ${!t.protesa ? "disabled" : ""}><option value="" data-svelte-h="svelte-pyirq7">-- Tidak Ada --</option>${each(BAHAN_PROTESA, (k) => {
-      return `<option${add_attribute("value", k.key, 0)}>${escape(k.label)}</option>`;
-    })}</select></div></div></div></section> ${!isTerminal ? `<section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4"><div class="flex items-center justify-between"><h3 class="text-xs font-bold uppercase tracking-widest text-slate-400" data-svelte-h="svelte-2gzeaz">Level 2: Restorasi &amp; Permukaan</h3> <button class="text-xs font-bold text-primary hover:bg-primary/10 px-3 py-1.5 rounded-lg transition-colors border border-primary/20 flex items-center gap-1" data-svelte-h="svelte-1x790tp"><span class="material-symbols-outlined text-[14px]">add</span> Tambah</button></div> <div class="space-y-4">${t.restorations.length === 0 ? `<div class="border border-dashed border-slate-200 bg-slate-50 text-slate-400 text-xs font-bold p-4 text-center rounded-xl h-full flex items-center justify-center" data-svelte-h="svelte-6fhmiz">Belum ada restorasi untuk gigi ini. Klik &quot;Tambah&quot; untuk mencatat.</div>` : `${each(t.restorations, (rest, i) => {
-      return `<div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 flex flex-col gap-4"><div class="flex justify-between items-center border-b border-indigo-100 pb-2"><div class="text-[11px] font-black uppercase text-indigo-500">Restorasi ${escape(i + 1)}</div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-evb2id"><span class="material-symbols-outlined text-[18px]">close</span></button></div> <div class="grid grid-cols-1 md:grid-cols-[1fr_120px] gap-6"><div class="space-y-3"><div><label class="text-[10px] font-bold text-slate-500 uppercase block mb-1" data-svelte-h="svelte-1colv9r">Jenis Restorasi</label> <select class="w-full text-sm rounded-lg border-indigo-200 focus:border-primary shadow-sm bg-white"${add_attribute("value", rest.restorasi, 0)}><option value="" data-svelte-h="svelte-ed32n7">-- Pilih Jenis --</option>${each(RESTORASI, (r) => {
-        return `<option${add_attribute("value", r.key, 0)}>${escape(r.label)}</option>`;
-      })}</select></div> <div><label class="text-[10px] font-bold text-slate-500 uppercase block mb-1" data-svelte-h="svelte-ooraia">Bahan Restorasi</label> <select class="w-full text-sm rounded-lg border-indigo-200 focus:border-primary shadow-sm bg-white disabled:opacity-60"${add_attribute("value", rest.bahan_restorasi, 0)} ${!rest.restorasi ? "disabled" : ""}><option value="" data-svelte-h="svelte-12bwmhg">-- Pilih Bahan --</option>${each(BAHAN_RESTORASI, (r) => {
-        return `<option${add_attribute("value", r.key, 0)}>${escape(r.label)}</option>`;
-      })}</select> </div></div> <div class="flex flex-col items-center shrink-0 border-l border-indigo-100 pl-4 py-1"><label class="text-[10px] font-bold text-slate-500 uppercase block mb-2 text-center w-full" data-svelte-h="svelte-gw69g9">Permukaan</label> <div class="scale-75 origin-top mb-[-15px]">${validate_component(SingleToothMap, "SingleToothMap").$$render(
+				Detail Gigi</h2> <button class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 transition-colors" data-svelte-h="svelte-17vw4w9"><span class="material-symbols-outlined text-[20px]">close</span></button></div>  <div class="flex-1 overflow-y-auto px-6 py-6 space-y-6 custom-scrollbar"> <section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><h3 class="text-xs font-bold uppercase tracking-widest text-slate-400 mb-4" data-svelte-h="svelte-1njeaze">Level 1: Kondisi Global</h3> <div class="space-y-4"><div><label class="text-sm font-bold text-slate-700 block mb-1" data-svelte-h="svelte-pgf17c">Keadaan (Kondisi Utama)</label> ${validate_component(RichSelect, "RichSelect").$$render(
+      $$result,
+      {
+        wrapperClass: "",
+        value: t.keadaan || "",
+        options: keadaanOptions,
+        placeholder: "-- Pilih Keadaan --"
+      },
+      {},
+      {}
+    )}</div> <div class="grid grid-cols-1 sm:grid-cols-2 gap-4"><div><label class="text-sm font-bold text-slate-700 block mb-1">Protesa ${escape(t.protesa ? "✓" : "")}</label> ${validate_component(RichSelect, "RichSelect").$$render(
+      $$result,
+      {
+        wrapperClass: "",
+        value: t.protesa || "",
+        options: protesaOptions,
+        placeholder: "-- Tidak Ada --"
+      },
+      {},
+      {}
+    )}</div> <div><label class="text-sm font-bold text-slate-700 block mb-1" data-svelte-h="svelte-1qlbjnj">Bahan Protesa</label> ${validate_component(RichSelect, "RichSelect").$$render(
+      $$result,
+      {
+        wrapperClass: "",
+        value: t.bahan_protesa || "",
+        options: bahanProtesaOptions,
+        placeholder: "-- Tidak Ada --",
+        disabled: !t.protesa
+      },
+      {},
+      {}
+    )}</div></div></div></section> ${!isTerminal ? `<section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4"><div class="flex items-center justify-between"><h3 class="text-xs font-bold uppercase tracking-widest text-slate-400" data-svelte-h="svelte-2gzeaz">Level 2: Restorasi &amp; Permukaan</h3> <button class="text-xs font-bold text-primary hover:bg-primary/10 px-3 py-1.5 rounded-lg transition-colors border border-primary/20 flex items-center gap-1" data-svelte-h="svelte-1x790tp"><span class="material-symbols-outlined text-[14px]">add</span> Tambah</button></div> <div class="space-y-4">${t.restorations.length === 0 ? `<div class="border border-dashed border-slate-200 bg-slate-50 text-slate-400 text-xs font-bold p-4 text-center rounded-xl h-full flex items-center justify-center" data-svelte-h="svelte-6fhmiz">Belum ada restorasi untuk gigi ini. Klik &quot;Tambah&quot; untuk mencatat.</div>` : `${each(t.restorations, (rest, i) => {
+      return `<div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 flex flex-col gap-4"><div class="flex justify-between items-center border-b border-indigo-100 pb-2"><div class="text-[11px] font-black uppercase text-indigo-500">Restorasi ${escape(i + 1)}</div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-evb2id"><span class="material-symbols-outlined text-[18px]">close</span></button></div> <div class="grid grid-cols-1 md:grid-cols-[1fr_120px] gap-6"><div class="space-y-3"><div><label class="text-[10px] font-bold text-slate-500 uppercase block mb-1" data-svelte-h="svelte-1colv9r">Jenis Restorasi</label> ${validate_component(RichSelect, "RichSelect").$$render(
+        $$result,
+        {
+          wrapperClass: "",
+          value: rest.restorasi || "",
+          options: restorasiOptions,
+          placeholder: "-- Pilih Jenis --"
+        },
+        {},
+        {}
+      )}</div> <div><label class="text-[10px] font-bold text-slate-500 uppercase block mb-1" data-svelte-h="svelte-ooraia">Bahan Restorasi</label> ${validate_component(RichSelect, "RichSelect").$$render(
+        $$result,
+        {
+          wrapperClass: "",
+          value: rest.bahan_restorasi || "",
+          options: bahanRestorasiOptions,
+          placeholder: "-- Pilih Bahan --",
+          disabled: !rest.restorasi
+        },
+        {},
+        {}
+      )} </div></div> <div class="flex flex-col items-center shrink-0 border-l border-indigo-100 pl-4 py-1"><label class="text-[10px] font-bold text-slate-500 uppercase block mb-2 text-center w-full" data-svelte-h="svelte-gw69g9">Permukaan</label> <div class="scale-75 origin-top mb-[-15px]">${validate_component(SingleToothMap, "SingleToothMap").$$render(
         $$result,
         {
           number: t.tooth_number,
@@ -263,9 +334,17 @@ const ToothDetailPanel = create_ssr_component(($$result, $$props, $$bindings, sl
       {},
       {}
     )}</div> <div class="space-y-2">${each(t.diagnoses, (diag, i) => {
-      return `<div class="${"flex items-start gap-3 p-3 bg-red-50/30 rounded-xl border border-red-100 " + escape(diag.is_primary ? "ring-1 ring-red-300" : "", true)}"><div class="pt-0.5"><input type="radio" name="primary_diag" class="text-red-500 focus:ring-red-500" ${diag.is_primary ? "checked" : ""} title="Set as Primary"></div> <div class="flex-1"><p class="text-xs font-bold text-slate-800 leading-tight">${escape(diag.diagnosis_display)}</p> <div class="flex items-center gap-2 mt-1 flex-wrap"><span class="text-[10px] font-mono text-red-600 bg-red-100 px-1.5 py-0.5 rounded uppercase">${escape(diag.diagnosis_code)}</span> ${diag.is_primary ? `<span class="text-[10px] font-black text-red-500 uppercase tracking-widest" data-svelte-h="svelte-15xgo5c">Primary</span>` : ``}</div> <div class="mt-2"><select class="w-full py-1 px-2 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:ring-primary focus:border-primary"><option value="" data-svelte-h="svelte-950vj1">Role: Auto (konteks klinis)</option>${each(DIAGNOSIS_ROLES, (role) => {
-        return `<option${add_attribute("value", role.code, 0)}>${escape(role.code)} — ${escape(role.display)}</option>`;
-      })}</select> </div></div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-1d5uwfi"><span class="material-symbols-outlined text-[18px]">close</span></button> </div>`;
+      return `<div class="${"flex items-start gap-3 p-3 bg-red-50/30 rounded-xl border border-red-100 " + escape(diag.is_primary ? "ring-1 ring-red-300" : "", true)}"><div class="pt-0.5"><input type="radio" name="primary_diag" class="text-red-500 focus:ring-red-500" ${diag.is_primary ? "checked" : ""} title="Set as Primary"></div> <div class="flex-1"><p class="text-xs font-bold text-slate-800 leading-tight">${escape(diag.diagnosis_display)}</p> <div class="flex items-center gap-2 mt-1 flex-wrap"><span class="text-[10px] font-mono text-red-600 bg-red-100 px-1.5 py-0.5 rounded uppercase">${escape(diag.diagnosis_code)}</span> ${diag.is_primary ? `<span class="text-[10px] font-black text-red-500 uppercase tracking-widest" data-svelte-h="svelte-15xgo5c">Primary</span>` : ``}</div> <div class="mt-2">${validate_component(RichSelect, "RichSelect").$$render(
+        $$result,
+        {
+          wrapperClass: "",
+          value: diag.diagnosis_role || "",
+          options: diagnosisRoleOptions,
+          placeholder: "Role: Auto (konteks klinis)"
+        },
+        {},
+        {}
+      )} </div></div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-1d5uwfi"><span class="material-symbols-outlined text-[18px]">close</span></button> </div>`;
     })}</div></section>  <section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4"><h3 class="text-xs font-bold uppercase tracking-widest text-slate-400" data-svelte-h="svelte-dfv2v0">Level 3: Tindakan (ICD-9-CM)</h3> <div class="[&amp;_input]:w-full [&amp;_input]:py-2 [&amp;_input]:rounded-xl [&amp;_input]:text-sm">${validate_component(SearchableSelect, "SearchableSelect").$$render(
       $$result,
       {
@@ -277,9 +356,17 @@ const ToothDetailPanel = create_ssr_component(($$result, $$props, $$bindings, sl
       {},
       {}
     )}</div> <div class="space-y-2">${each(t.procedures, (proc, i) => {
-      return `<div class="flex items-center gap-3 p-3 bg-emerald-50/30 rounded-xl border border-emerald-100"><div class="flex-1"><p class="text-xs font-bold text-slate-800 leading-tight">${escape(proc.procedure_display)}</p> <div class="flex items-center gap-2 mt-1.5 flex-wrap"><span class="text-[10px] font-mono text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded uppercase">${escape(proc.procedure_code)}</span> <select class="py-0.5 px-2 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:ring-primary focus:border-primary"${add_attribute("value", proc.status || "completed", 0)}>${each(PROCEDURE_STATUS_OPTIONS, (opt) => {
-        return `<option${add_attribute("value", opt.value, 0)}>${escape(opt.label)}</option>`;
-      })}</select> </div></div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-18n0ea9"><span class="material-symbols-outlined text-[18px]">close</span></button> </div>`;
+      return `<div class="flex items-center gap-3 p-3 bg-emerald-50/30 rounded-xl border border-emerald-100"><div class="flex-1"><p class="text-xs font-bold text-slate-800 leading-tight">${escape(proc.procedure_display)}</p> <div class="flex items-center gap-2 mt-1.5 flex-wrap"><span class="text-[10px] font-mono text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded uppercase">${escape(proc.procedure_code)}</span> <div class="min-w-[140px]">${validate_component(RichSelect, "RichSelect").$$render(
+        $$result,
+        {
+          wrapperClass: "",
+          value: proc.status || "completed",
+          options: PROCEDURE_STATUS_OPTIONS,
+          placeholder: "Status"
+        },
+        {},
+        {}
+      )}</div> </div></div> <button class="text-slate-400 hover:text-red-500" data-svelte-h="svelte-18n0ea9"><span class="material-symbols-outlined text-[18px]">close</span></button> </div>`;
     })}</div></section></div> <div class="p-5 border-t border-slate-200 bg-slate-50 shrink-0 flex justify-end gap-3"><button class="px-6 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-200 transition-colors" data-svelte-h="svelte-odmc1">Batal</button> <button class="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-primary shadow-md shadow-primary/20 hover:brightness-110 flex items-center gap-2 transition-all" data-svelte-h="svelte-18p9clc"><span class="material-symbols-outlined text-[18px]">save</span> Simpan Gigi</button></div></div>` : ``}`;
   } while (!$$settled);
   return $$rendered;

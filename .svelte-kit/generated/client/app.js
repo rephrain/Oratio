@@ -35,13 +35,13 @@ export const server_loads = [];
 
 export const dictionary = {
 		"/admin": [6,[2]],
-		"/admin/import": [7,[2]],
-		"/admin/[table]": [8,[2]],
+		"/admin/import": [8,[2]],
+		"/admin/[table]": [7,[2]],
 		"/dokter": [9,[3]],
-		"/dokter/analytics": [10,[3]],
-		"/dokter/history": [11,[3]],
-		"/dokter/patient/[patientId]": [12,[3]],
-		"/dokter/[encounterId]": [13,[3]],
+		"/dokter/analytics": [11,[3]],
+		"/dokter/history": [12,[3]],
+		"/dokter/patient/[patientId]": [13,[3]],
+		"/dokter/[encounterId]": [10,[3]],
 		"/kasir": [14,[4]],
 		"/kasir/edit-patient": [15,[4]],
 		"/kasir/existing-patient": [16,[4]],
@@ -51,11 +51,11 @@ export const dictionary = {
 		"/kasir/payment": [19,[4]],
 		"/login": [21],
 		"/suster": [22,[5]],
-		"/suster/edit-patient": [23,[5]],
-		"/suster/history": [24,[5]],
-		"/suster/patients": [26,[5]],
-		"/suster/patient/[patientId]": [25,[5]],
-		"/suster/[encounterId]": [27,[5]]
+		"/suster/edit-patient": [24,[5]],
+		"/suster/history": [25,[5]],
+		"/suster/patients": [27,[5]],
+		"/suster/patient/[patientId]": [26,[5]],
+		"/suster/[encounterId]": [23,[5]]
 	};
 
 export const hooks = {

@@ -1,7 +1,7 @@
 import { c as create_ssr_component, v as validate_component, f as add_attribute } from "../../../../chunks/ssr.js";
 import { a as getJakartaDateString, b as getJakartaMonthString } from "../../../../chunks/formatters.js";
 import { R as RichSelect } from "../../../../chunks/RichSelect.js";
-import { E as ENCOUNTER_STATUSES } from "../../../../chunks/constants.js";
+import { e as ENCOUNTER_STATUSES } from "../../../../chunks/constants.js";
 let itemsPerPage = 10;
 const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let statusOptions;
@@ -75,7 +75,7 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
         }
       },
       {}
-    )}</div> ${filterType === "date" ? `<input type="date" class="text-sm py-1.5 px-3 border border-slate-200 rounded-md bg-white focus:ring-primary focus:border-primary outline-none"${add_attribute("value", filterDate, 0)}>` : `${filterType === "month" ? `<input type="month" class="text-sm py-1.5 px-3 border border-slate-200 rounded-md bg-white focus:ring-primary focus:border-primary outline-none"${add_attribute("value", filterMonth, 0)}>` : ``}`}</div> <div class="flex items-center gap-2"><input type="text" placeholder="Search by name or ID..." class="text-sm py-1.5 px-3 border border-slate-200 rounded-md bg-white focus:ring-primary focus:border-primary outline-none w-64"${add_attribute("value", searchQuery, 0)}></div> <div class="flex items-center gap-2"><label class="text-xs font-bold text-slate-500 uppercase tracking-wider ml-2" data-svelte-h="svelte-69x1q">Doctor:</label> <div class="w-64">${validate_component(RichSelect, "RichSelect").$$render(
+    )}</div> ${filterType === "date" ? `<input type="date" class="text-sm py-1.5 px-3 border border-slate-200 rounded-md bg-white focus:ring-primary focus:border-primary outline-none"${add_attribute("value", filterDate, 0)}>` : `${filterType === "month" ? `<input type="month" class="text-sm py-1.5 px-3 border border-slate-200 rounded-md bg-white focus:ring-primary focus:border-primary outline-none"${add_attribute("value", filterMonth, 0)}>` : ``}`}</div> <div class="flex items-center gap-2 w-full sm:w-auto"><input type="text" placeholder="Search by name or ID..." class="text-sm py-1.5 px-3 border border-slate-200 rounded-md bg-white focus:ring-primary focus:border-primary outline-none w-full sm:w-64"${add_attribute("value", searchQuery, 0)}></div> <div class="flex items-center gap-2 w-full sm:w-auto"><label class="text-xs font-bold text-slate-500 uppercase tracking-wider sm:ml-2 shrink-0" data-svelte-h="svelte-k1bi30">Doctor:</label> <div class="w-full sm:w-64">${validate_component(RichSelect, "RichSelect").$$render(
       $$result,
       {
         options: doctorOptions,

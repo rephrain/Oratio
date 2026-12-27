@@ -3,7 +3,7 @@
 	import { page } from "$app/stores";
 	import { logout } from "$lib/stores/auth.js";
 	import { ADMIN_TABLES } from "$lib/utils/constants.js";
-	import { isProfileModalOpen } from "$lib/stores/layout.js";
+	import { isProfileModalOpen, isMobileSidebarOpen } from "$lib/stores/layout.js";
 	import {
 		isNotificationOpen,
 		unreadNotificationCount,
@@ -22,6 +22,10 @@
 
 	let showProfileMenu = false;
 
+	$: if ($page.url.pathname) {
+		isMobileSidebarOpen.set(false);
+	}
+
 	onMount(() => {
 		connect();
 	});
@@ -30,9 +34,18 @@
 <div
 	class="relative flex min-h-screen w-full overflow-x-hidden bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100"
 >
+	{#if $isMobileSidebarOpen}
+		<button
+			type="button"
+			class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 lg:hidden cursor-default"
+			aria-label="Close navigation menu"
+			on:click={() => ($isMobileSidebarOpen = false)}
+		></button>
+	{/if}
+
 	<!-- Sidebar -->
 	<aside
-		class="w-64 bg-slate-sidebar text-slate-400 hidden lg:flex flex-col border-r border-slate-800/50"
+		class="w-64 shrink-0 bg-slate-sidebar text-slate-400 flex flex-col border-r border-slate-800/50 fixed inset-y-0 left-0 z-50 lg:static transition-transform duration-300 {$isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}"
 	>
 		<div class="p-6 flex items-center gap-3">
 			<div
@@ -249,14 +262,21 @@
 	<main class="flex-1 flex flex-col min-w-0 overflow-hidden">
 		<!-- Top Nav -->
 		<header
-			class="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/50 flex items-center justify-between px-8 sticky top-0 z-20"
+			class="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/50 flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-20"
 		>
-			<div class="flex items-center flex-1">
-				<div class="relative max-w-md w-full"></div>
+			<div class="flex items-center gap-3 flex-1 min-w-0">
+				<button
+					type="button"
+					class="lg:hidden p-2 -ml-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors shrink-0"
+					on:click={() => ($isMobileSidebarOpen = !$isMobileSidebarOpen)}
+					aria-label="Toggle navigation menu"
+				>
+					<span class="material-symbols-outlined">menu</span>
+				</button>
 			</div>
-			<div class="flex items-center gap-6">
+			<div class="flex items-center gap-2 sm:gap-4 lg:gap-6 shrink-0">
 				<ConnectionStatus />
-				<div class="flex items-center gap-4">
+				<div class="flex items-center gap-1 sm:gap-3 lg:gap-4">
 					<button
 						class="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors relative"
 						on:click={() =>

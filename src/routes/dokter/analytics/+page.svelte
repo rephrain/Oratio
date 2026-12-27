@@ -4141,7 +4141,7 @@
 	}
 	@media (max-width: 600px) {
 		.kpi-grid {
-			grid-template-columns: 1fr 1fr;
+			grid-template-columns: 1fr;
 		}
 		.quick-ranges {
 			flex-wrap: wrap;

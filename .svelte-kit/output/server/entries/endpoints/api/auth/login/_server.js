@@ -31,16 +31,16 @@ async function POST({ request, cookies }) {
     httpOnly: true,
     sameSite: "lax",
     secure: isProd,
-    maxAge: 15 * 60
-    // 15 minutes
+    maxAge: 400 * 24 * 60 * 60
+    // 400 days (persistent)
   });
   cookies.set("refresh_token", refreshToken, {
     path: "/api/auth/refresh",
     httpOnly: true,
     sameSite: "strict",
     secure: isProd,
-    maxAge: 7 * 24 * 60 * 60
-    // 7 days
+    maxAge: 400 * 24 * 60 * 60
+    // 400 days (persistent)
   });
   await logAuthEvent("LOGIN_SUCCESS", { userId: user.id, ipAddress, userAgent });
   return json({

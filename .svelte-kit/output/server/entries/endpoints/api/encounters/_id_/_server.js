@@ -1,5 +1,5 @@
 import { j as json } from "../../../../../chunks/index.js";
-import { d as db, e as encounters, p as patients, u as users, t as terminologyMaster, w as encounterReferrals, y as encounterItems, x as items, j as encounterOdontograms, o as odontogramTeeth, k as odontogramSurfaces, l as odontogramRestorations, m as odontogramRestorationSurfaces, q as odontogramDiagnoses, r as odontogramProcedures, i as statusHistory, h as documents, v as encounterPrescriptions, G as encounterEducation, A as doctorSuster } from "../../../../../chunks/index3.js";
+import { d as db, e as encounters, p as patients, u as users, t as terminologyMaster, w as encounterReferrals, y as encounterItems, x as items, j as encounterOdontograms, o as odontogramTeeth, k as odontogramSurfaces, l as odontogramRestorations, m as odontogramRestorationSurfaces, q as odontogramDiagnoses, r as odontogramProcedures, i as statusHistory, h as documents, v as encounterPrescriptions, I as encounterEducation, G as encounterDiagnoses, H as encounterProcedures, A as doctorSuster } from "../../../../../chunks/index3.js";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { d as emitEncounterEvent, b as emitQueueEvent } from "../../../../../chunks/realtimeService.js";
@@ -155,12 +155,35 @@ async function GET({ params }) {
       created_at: encounterPrescriptions.created_at
     }).from(encounterPrescriptions).leftJoin(terminologyMaster, eq(encounterPrescriptions.terminology_id, terminologyMaster.id)).where(eq(encounterPrescriptions.encounter_id, params.id));
     const educations = await db.select().from(encounterEducation).where(eq(encounterEducation.encounter_id, params.id));
+    const soapDiagnoses = await db.select({
+      id: encounterDiagnoses.id,
+      icd10_id: encounterDiagnoses.icd10_id,
+      diagnosis_code: terminologyMaster.code,
+      diagnosis_display: terminologyMaster.display,
+      is_primary: encounterDiagnoses.is_primary,
+      diagnosis_role: encounterDiagnoses.diagnosis_role,
+      satusehat_id: encounterDiagnoses.satusehat_id,
+      created_at: encounterDiagnoses.created_at
+    }).from(encounterDiagnoses).leftJoin(terminologyMaster, eq(encounterDiagnoses.icd10_id, terminologyMaster.id)).where(eq(encounterDiagnoses.encounter_id, params.id));
+    const soapProcedures = await db.select({
+      id: encounterProcedures.id,
+      icd9cm_id: encounterProcedures.icd9cm_id,
+      procedure_code: terminologyMaster.code,
+      procedure_display: terminologyMaster.display,
+      status: encounterProcedures.status,
+      performed_at: encounterProcedures.performed_at,
+      performed_by: encounterProcedures.performed_by,
+      satusehat_id: encounterProcedures.satusehat_id,
+      created_at: encounterProcedures.created_at
+    }).from(encounterProcedures).leftJoin(terminologyMaster, eq(encounterProcedures.icd9cm_id, terminologyMaster.id)).where(eq(encounterProcedures.encounter_id, params.id));
     return json({
       ...encounter,
       referrals,
       items: encounter_items_data,
       odontograms,
       odontogramDetails: odontoDetails,
+      soap_diagnoses: soapDiagnoses,
+      soap_procedures: soapProcedures,
       statusHistory: history,
       clinical_photos: clinicalPhotos,
       prescriptions,
@@ -193,6 +216,21 @@ async function PUT({ params, request, locals }) {
       }
     }
     const body = await request.json();
+    if (body.status === "Discharged" || body.status === "Completed") {
+      let hasEncounterItems = false;
+      if (Array.isArray(body.encounter_items)) {
+        hasEncounterItems = body.encounter_items.some((item) => Boolean(item && item.item_id));
+      } else {
+        const existingItems = await db.select({ id: encounterItems.id }).from(encounterItems).where(eq(encounterItems.encounter_id, params.id)).limit(1);
+        hasEncounterItems = existingItems.length > 0;
+      }
+      if (!hasEncounterItems) {
+        return json(
+          { error: "Minimal 1 Item Tindakan wajib diisi sebelum menyelesaikan encounter." },
+          { status: 400 }
+        );
+      }
+    }
     const updateData = {};
     if (body.subjective !== void 0)
       updateData.subjective = body.subjective;
@@ -490,6 +528,57 @@ async function PUT({ params, request, locals }) {
         }
       }
     }
+    if (Array.isArray(body.soap_diagnoses)) {
+      const prevSoapDiags = await db.select().from(encounterDiagnoses).where(eq(encounterDiagnoses.encounter_id, params.id));
+      const prevDiagByIcd10 = new Map(prevSoapDiags.map((d) => [d.icd10_id, d]));
+      await db.delete(encounterDiagnoses).where(eq(encounterDiagnoses.encounter_id, params.id));
+      const seenIcd10 = /* @__PURE__ */ new Set();
+      for (const diag of body.soap_diagnoses) {
+        let tempIcd10Id = diag.icd10_id || null;
+        if (!tempIcd10Id && diag.diagnosis_code && diag.diagnosis_display) {
+          tempIcd10Id = await getOrCreateTerminology(diag.diagnosis_code, diag.diagnosis_display, "ICD-10");
+        }
+        if (tempIcd10Id && !seenIcd10.has(tempIcd10Id)) {
+          seenIcd10.add(tempIcd10Id);
+          const prev = prevDiagByIcd10.get(tempIcd10Id);
+          await db.insert(encounterDiagnoses).values({
+            encounter_id: params.id,
+            icd10_id: tempIcd10Id,
+            is_primary: diag.is_primary || false,
+            diagnosis_role: diag.diagnosis_role || null,
+            satusehat_id: prev?.satusehat_id || null,
+            satusehat_sent_at: prev?.satusehat_sent_at || null,
+            ...prev?.created_at ? { created_at: prev.created_at } : {}
+          });
+        }
+      }
+    }
+    if (Array.isArray(body.soap_procedures)) {
+      const prevSoapProcs = await db.select().from(encounterProcedures).where(eq(encounterProcedures.encounter_id, params.id));
+      const prevProcByIcd9 = new Map(prevSoapProcs.map((p) => [p.icd9cm_id, p]));
+      await db.delete(encounterProcedures).where(eq(encounterProcedures.encounter_id, params.id));
+      const seenIcd9 = /* @__PURE__ */ new Set();
+      for (const proc of body.soap_procedures) {
+        let tempIcd9cmId = proc.icd9cm_id || null;
+        if (!tempIcd9cmId && proc.procedure_code && proc.procedure_display) {
+          tempIcd9cmId = await getOrCreateTerminology(proc.procedure_code, proc.procedure_display, "ICD-9-CM");
+        }
+        if (tempIcd9cmId && !seenIcd9.has(tempIcd9cmId)) {
+          seenIcd9.add(tempIcd9cmId);
+          const prev = prevProcByIcd9.get(tempIcd9cmId);
+          await db.insert(encounterProcedures).values({
+            encounter_id: params.id,
+            icd9cm_id: tempIcd9cmId,
+            status: proc.status || prev?.status || "completed",
+            performed_at: proc.performed_at ? new Date(proc.performed_at) : prev?.performed_at || null,
+            performed_by: proc.performed_by || prev?.performed_by || null,
+            satusehat_id: prev?.satusehat_id || null,
+            satusehat_sent_at: prev?.satusehat_sent_at || null,
+            ...prev?.created_at ? { created_at: prev.created_at } : {}
+          });
+        }
+      }
+    }
     if (body.encounter_items) {
       await db.delete(encounterItems).where(eq(encounterItems.encounter_id, params.id));
       const mergedItems = /* @__PURE__ */ new Map();
@@ -568,20 +657,22 @@ async function PUT({ params, request, locals }) {
         if (!updated.satusehat_encounter_id) {
           await syncEncounterToSatusehat(encounterId);
         }
-        if (body.subjective !== void 0 || body.encounter_reason_code !== void 0) {
+        if (body.subjective !== void 0 || body.reason_code !== void 0 || body.encounter_reason_code !== void 0) {
           await syncEncounterChiefComplaintCondition(encounterId);
         }
-        if (body.odontogram) {
+        if (body.odontogram || body.soap_diagnoses) {
           await syncEncounterDiagnosisConditions(encounterId);
         }
-        if (body.status || body.odontogram || body.encounter_reason_code !== void 0) {
+        if (body.status || body.odontogram || body.soap_diagnoses || body.reason_code !== void 0 || body.encounter_reason_code !== void 0) {
           await syncEncounterToSatusehat(encounterId);
         }
-        if (body.prescriptions || body.status || body.odontogram) {
+        if (body.prescriptions || body.status || body.odontogram || body.soap_diagnoses) {
           await syncEncounterPrescriptionsToSatusehat(encounterId);
         }
         if (body.odontogram || body.status === "Completed" || body.status === "Discharged") {
           await syncEncounterOdontogramObservations(encounterId);
+        }
+        if (body.odontogram || body.soap_procedures || body.status === "Completed" || body.status === "Discharged") {
           await syncEncounterProceduresToSatusehat(encounterId);
         }
         if (body.educations || body.status === "Completed" || body.status === "Discharged") {

@@ -1,5 +1,6 @@
 <script>
 	import { page } from "$app/stores";
+	import { browser } from "$app/environment";
 	import { onMount, onDestroy } from "svelte";
 	import AdminDataTable from "$lib/components/Tables/AdminDataTable.svelte";
 	import AdminModal from "$lib/components/UI/AdminModal.svelte";
@@ -761,7 +762,7 @@
 
 	let refreshInterval;
 
-	$: if (tableName) {
+	$: if (browser && tableName) {
 		currentPage = 1;
 		searchTerm = "";
 		fkLookups = {};
@@ -785,7 +786,7 @@
 	<title>{tableConfig?.label || tableName} — Admin — Oratio Clinic</title>
 </svelte:head>
 
-<div class="p-8 space-y-8 overflow-y-auto custom-scrollbar">
+<div class="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 overflow-y-auto custom-scrollbar">
 	<div class="flex items-end justify-between">
 		<div>
 			<h1

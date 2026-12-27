@@ -293,21 +293,21 @@
 				{/if}
 			</div>
 
-			<div class="flex items-center gap-2">
+			<div class="flex items-center gap-2 w-full sm:w-auto">
 				<input
 					type="text"
 					placeholder="Search by name or ID..."
-					class="text-sm py-1.5 px-3 border border-slate-200 rounded-md bg-white focus:ring-primary focus:border-primary outline-none w-64"
+					class="text-sm py-1.5 px-3 border border-slate-200 rounded-md bg-white focus:ring-primary focus:border-primary outline-none w-full sm:w-64"
 					bind:value={searchQuery}
 				/>
 			</div>
 
-			<div class="flex items-center gap-2">
+			<div class="flex items-center gap-2 w-full sm:w-auto">
 				<label
-					class="text-xs font-bold text-slate-500 uppercase tracking-wider ml-2"
+					class="text-xs font-bold text-slate-500 uppercase tracking-wider sm:ml-2 shrink-0"
 					>Doctor:</label
 				>
-				<div class="w-64">
+				<div class="w-full sm:w-64">
 					<RichSelect
 						options={doctorOptions}
 						bind:value={tableDoctorFilter}

@@ -1,8 +1,8 @@
 import { c as create_ssr_component, a as subscribe, o as onDestroy, v as validate_component } from "../../../../chunks/ssr.js";
 import { p as page } from "../../../../chunks/stores.js";
-import { c as isPatientProfileOpen, h as headerTitle, a as isSidebarHidden } from "../../../../chunks/layout.js";
+import { c as isPatientProfileOpen, h as headerTitle, b as isSidebarHidden } from "../../../../chunks/layout.js";
 /* empty css                                                           *//* empty css                                                           *//* empty css                                                             */import { T as ToothDetailPanel } from "../../../../chunks/ToothDetailPanel.js";
-import "../../../../chunks/constants.js";
+import { D as DIAGNOSIS_ROLES } from "../../../../chunks/constants.js";
 function parseSurfaces(surfaceStr, toothNum) {
   let s = (surfaceStr || "").toUpperCase().trim();
   if (s === "")
@@ -63,6 +63,27 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     diagnoses: [],
     procedures: []
   };
+  let newRef = {
+    follow_up_type: "control",
+    doctor_code: "",
+    doctor_name: "",
+    referral_date: "",
+    occurrence_date: "",
+    patient_instruction: "",
+    status: "active",
+    note: ""
+  };
+  [
+    {
+      value: "",
+      label: "Role: Auto (konteks klinis)"
+    },
+    ...DIAGNOSIS_ROLES.map((r) => ({
+      value: r.code,
+      label: r.code,
+      sublabel: r.display
+    }))
+  ];
   onDestroy(() => {
     if (encounterId) {
       fetch("/api/encounters/lock", {
@@ -87,10 +108,10 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     patientHistory.filter((h) => h.encounter?.id !== encounterId);
     [
       { value: "", label: "Select Doctor" },
-      ...doctorsList.filter((doc) => doc.doctor_code !== encounter?.doctor_code).map((doc) => ({
+      ...doctorsList.filter((doc) => newRef.follow_up_type !== "referral").map((doc) => ({
         value: doc.doctor_code,
         label: doc.name,
-        sublabel: doc.doctor_code,
+        sublabel: doc.doctor_code === encounter?.doctor_code ? `${doc.doctor_code} • Dokter Saat Ini` : doc.doctor_code,
         meta: {
           profile_image_url: doc.profile_image_url,
           is_doctor: true

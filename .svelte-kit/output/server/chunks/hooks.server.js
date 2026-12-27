@@ -2,7 +2,11 @@ import "./cron.js";
 import { verifyToken, rotateRefreshToken, revokeAllUserSessions } from "./auth.js";
 import { d as db, u as users } from "./index3.js";
 import { eq } from "drizzle-orm";
+import { c as building } from "./internal.js";
+import { w as warmPdfBrowser } from "./pdfGenerator.js";
 process.env.TZ = "Asia/Jakarta";
+if (!building)
+  warmPdfBrowser();
 const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/refresh"];
 const ROLE_PATHS = {
   admin: "/admin",
@@ -35,7 +39,7 @@ async function handle({ event, resolve }) {
           httpOnly: true,
           sameSite: "lax",
           secure: isProd,
-          maxAge: 15 * 60
+          maxAge: 400 * 24 * 60 * 60
         });
         if (refreshed.newRefreshToken) {
           event.cookies.set("refresh_token", refreshed.newRefreshToken, {
@@ -43,7 +47,7 @@ async function handle({ event, resolve }) {
             httpOnly: true,
             sameSite: "strict",
             secure: isProd,
-            maxAge: 7 * 24 * 60 * 60
+            maxAge: 400 * 24 * 60 * 60
           });
         }
       } catch (err) {

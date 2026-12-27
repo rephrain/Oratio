@@ -122,7 +122,7 @@
 	<title>Admin Dashboard — Oratio Clinic</title>
 </svelte:head>
 
-<div class="p-8 space-y-8 overflow-y-auto custom-scrollbar">
+<div class="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 overflow-y-auto custom-scrollbar">
 	<!-- Hero Header -->
 	<div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
 		<div>

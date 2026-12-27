@@ -10,11 +10,7 @@ return {
 	assets: new Set(["fonts/Roboto-BoldItalic.ttf","fonts/Roboto-Italic.ttf","fonts/Roboto-Medium.ttf","fonts/Roboto-Regular.ttf","logo.png"]),
 	mimeTypes: {".ttf":"font/ttf",".png":"image/png"},
 	_: {
-<<<<<<< HEAD
-		client: {"start":"_app/immutable/entry/start.44a1d229.js","app":"_app/immutable/entry/app.bad3d6b7.js","imports":["_app/immutable/entry/start.44a1d229.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/singletons.35e491a8.js","_app/immutable/chunks/index.87639c41.js","_app/immutable/chunks/paths.65acdc5e.js","_app/immutable/entry/app.bad3d6b7.js","_app/immutable/chunks/preload-helper.a4192956.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/index.53af2136.js"],"stylesheets":[],"fonts":[]},
-=======
-		client: {"start":"_app/immutable/entry/start.b078c301.js","app":"_app/immutable/entry/app.eb369de5.js","imports":["_app/immutable/entry/start.b078c301.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/singletons.86f21b76.js","_app/immutable/chunks/index.87639c41.js","_app/immutable/chunks/paths.0bf8db75.js","_app/immutable/entry/app.eb369de5.js","_app/immutable/chunks/preload-helper.a4192956.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/index.53af2136.js"],"stylesheets":[],"fonts":[]},
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
+		client: {"start":"_app/immutable/entry/start.b9406175.js","app":"_app/immutable/entry/app.736656aa.js","imports":["_app/immutable/entry/start.b9406175.js","_app/immutable/chunks/scheduler.83f0f82b.js","_app/immutable/chunks/singletons.9975d634.js","_app/immutable/chunks/index.bc25389e.js","_app/immutable/chunks/paths.9416daec.js","_app/immutable/entry/app.736656aa.js","_app/immutable/chunks/preload-helper.a4192956.js","_app/immutable/chunks/scheduler.83f0f82b.js","_app/immutable/chunks/index.11c5d023.js"],"stylesheets":[],"fonts":[]},
 		nodes: [
 			__memo(() => import('./nodes/0.js')),
 			__memo(() => import('./nodes/1.js')),
@@ -57,14 +53,14 @@ return {
 				id: "/admin/import",
 				pattern: /^\/admin\/import\/?$/,
 				params: [],
-				page: { layouts: [0,2,], errors: [1,,], leaf: 7 },
+				page: { layouts: [0,2,], errors: [1,,], leaf: 8 },
 				endpoint: null
 			},
 			{
 				id: "/admin/[table]",
 				pattern: /^\/admin\/([^/]+?)\/?$/,
 				params: [{"name":"table","optional":false,"rest":false,"chained":false}],
-				page: { layouts: [0,2,], errors: [1,,], leaf: 8 },
+				page: { layouts: [0,2,], errors: [1,,], leaf: 7 },
 				endpoint: null
 			},
 			{
@@ -313,6 +309,13 @@ return {
 				endpoint: __memo(() => import('./entries/endpoints/api/kfa/_server.js'))
 			},
 			{
+				id: "/api/locations",
+				pattern: /^\/api\/locations\/?$/,
+				params: [],
+				page: null,
+				endpoint: __memo(() => import('./entries/endpoints/api/locations/_server.js'))
+			},
+			{
 				id: "/api/patients",
 				pattern: /^\/api\/patients\/?$/,
 				params: [],
@@ -414,28 +417,28 @@ return {
 				id: "/dokter/analytics",
 				pattern: /^\/dokter\/analytics\/?$/,
 				params: [],
-				page: { layouts: [0,3,], errors: [1,,], leaf: 10 },
+				page: { layouts: [0,3,], errors: [1,,], leaf: 11 },
 				endpoint: null
 			},
 			{
 				id: "/dokter/history",
 				pattern: /^\/dokter\/history\/?$/,
 				params: [],
-				page: { layouts: [0,3,], errors: [1,,], leaf: 11 },
+				page: { layouts: [0,3,], errors: [1,,], leaf: 12 },
 				endpoint: null
 			},
 			{
 				id: "/dokter/patient/[patientId]",
 				pattern: /^\/dokter\/patient\/([^/]+?)\/?$/,
 				params: [{"name":"patientId","optional":false,"rest":false,"chained":false}],
-				page: { layouts: [0,3,], errors: [1,,], leaf: 12 },
+				page: { layouts: [0,3,], errors: [1,,], leaf: 13 },
 				endpoint: null
 			},
 			{
 				id: "/dokter/[encounterId]",
 				pattern: /^\/dokter\/([^/]+?)\/?$/,
 				params: [{"name":"encounterId","optional":false,"rest":false,"chained":false}],
-				page: { layouts: [0,3,], errors: [1,,], leaf: 13 },
+				page: { layouts: [0,3,], errors: [1,,], leaf: 10 },
 				endpoint: null
 			},
 			{
@@ -505,35 +508,35 @@ return {
 				id: "/suster/edit-patient",
 				pattern: /^\/suster\/edit-patient\/?$/,
 				params: [],
-				page: { layouts: [0,5,], errors: [1,,], leaf: 23 },
+				page: { layouts: [0,5,], errors: [1,,], leaf: 24 },
 				endpoint: null
 			},
 			{
 				id: "/suster/history",
 				pattern: /^\/suster\/history\/?$/,
 				params: [],
-				page: { layouts: [0,5,], errors: [1,,], leaf: 24 },
+				page: { layouts: [0,5,], errors: [1,,], leaf: 25 },
 				endpoint: null
 			},
 			{
 				id: "/suster/patients",
 				pattern: /^\/suster\/patients\/?$/,
 				params: [],
-				page: { layouts: [0,5,], errors: [1,,], leaf: 26 },
+				page: { layouts: [0,5,], errors: [1,,], leaf: 27 },
 				endpoint: null
 			},
 			{
 				id: "/suster/patient/[patientId]",
 				pattern: /^\/suster\/patient\/([^/]+?)\/?$/,
 				params: [{"name":"patientId","optional":false,"rest":false,"chained":false}],
-				page: { layouts: [0,5,], errors: [1,,], leaf: 25 },
+				page: { layouts: [0,5,], errors: [1,,], leaf: 26 },
 				endpoint: null
 			},
 			{
 				id: "/suster/[encounterId]",
 				pattern: /^\/suster\/([^/]+?)\/?$/,
 				params: [{"name":"encounterId","optional":false,"rest":false,"chained":false}],
-				page: { layouts: [0,5,], errors: [1,,], leaf: 27 },
+				page: { layouts: [0,5,], errors: [1,,], leaf: 23 },
 				endpoint: null
 			}
 		],

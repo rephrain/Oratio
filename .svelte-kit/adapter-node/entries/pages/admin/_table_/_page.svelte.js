@@ -1,7 +1,6 @@
 import { c as create_ssr_component, d as createEventDispatcher, f as add_attribute, g as each, e as escape, l as compute_slots, a as subscribe, o as onDestroy, v as validate_component } from "../../../../chunks/ssr.js";
 import { p as page } from "../../../../chunks/stores.js";
 /* empty css                                                           */import { A as ADMIN_TABLES } from "../../../../chunks/constants.js";
-import { a as addToast } from "../../../../chunks/toast.js";
 import "papaparse";
 function getCellValue(row, col) {
   const val = row[col.key];
@@ -195,7 +194,6 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let data = [];
   let total = 0;
   let currentPage = 1;
-  let searchTerm = "";
   let loading = true;
   let columns = [];
   let showModal = false;
@@ -203,7 +201,6 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let editRecord = {};
   let uploadingField = null;
   let fkLookups = {};
-  let fkLoading = {};
   let activeTab = "main";
   let childRecords = {};
   let showDeleteConfirm = false;
@@ -216,113 +213,6 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
         return false;
       return true;
     });
-  }
-  async function loadFkLookup(fkTable, filter = null) {
-    const cacheKey = filter ? `${fkTable}?${new URLSearchParams(filter).toString()}` : fkTable;
-    if (fkLookups[cacheKey] || fkLoading[cacheKey])
-      return;
-    fkLoading[cacheKey] = true;
-    try {
-      let url = `/api/admin/${fkTable}?limit=500`;
-      if (filter) {
-        const params = new URLSearchParams(filter);
-        url += `&${params.toString()}`;
-      }
-      const res = await fetch(url);
-      const resp = await res.json();
-      fkLookups[cacheKey] = resp.data || [];
-      fkLookups = fkLookups;
-    } catch (err) {
-      console.error(`Failed to load FK data for ${fkTable}:`, err);
-      fkLookups[cacheKey] = [];
-    } finally {
-      fkLoading[cacheKey] = false;
-    }
-  }
-  async function loadAllFkLookups() {
-    const lookups = formFields.filter((f) => f.type === "fk" || f.type === "m2m").map((f) => ({ table: f.fkTable, filter: f.fkFilter }));
-    await Promise.all(lookups.map((l) => loadFkLookup(l.table, l.filter)));
-  }
-  async function loadData(isBg = false) {
-    if (!isBg)
-      loading = true;
-    try {
-      await loadAllFkLookups();
-      const params = new URLSearchParams({ page: String(currentPage), limit: "20" });
-      if (searchTerm.trim()) {
-        params.set("q", searchTerm.trim());
-      }
-      const res = await fetch(`/api/admin/${tableName}?${params.toString()}`);
-      const resp = await res.json();
-      data = resp.data || [];
-      total = resp.total || 0;
-      if (formFields.length > 0) {
-        columns = formFields.filter((f) => !f.createOnly && f.type !== "password" && f.type !== "textarea" && f.type !== "m2m").map((f) => ({
-          key: f.key,
-          label: f.label,
-          sortable: true,
-          format: (val) => {
-            if (val === null || val === void 0)
-              return "-";
-            if (typeof val === "boolean")
-              return val ? "✅" : "❌";
-            if (f.type === "datetime" && typeof val === "string") {
-              try {
-                return new Date(val).toLocaleString("id-ID");
-              } catch {
-                return val;
-              }
-            }
-            if (f.type === "fk") {
-              const lookup = fkLookups[getCacheKey(f)] || [];
-              const found = lookup.find((l) => l.id === val);
-              return found ? found[f.fkLabel] || String(val) : String(val);
-            }
-            return String(val);
-          }
-        }));
-        const m2mFields = formFields.filter((f) => f.type === "m2m");
-        for (const f of m2mFields) {
-          columns.push({
-            key: f.key,
-            label: f.label,
-            sortable: false,
-            format: (val) => {
-              if (!val || !Array.isArray(val))
-                return "-";
-              const lookup = fkLookups[getCacheKey(f)] || [];
-              const labels = val.map((id) => {
-                const found = lookup.find((l) => l.id === id);
-                return found ? found[f.fkLabel] : id;
-              });
-              return labels.join(", ");
-            }
-          });
-        }
-        columns = columns;
-      } else if (data.length > 0) {
-        columns = Object.keys(data[0]).filter((k) => !["password_hash"].includes(k)).map((k) => ({
-          key: k,
-          label: k.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()),
-          sortable: true,
-          format: (val) => {
-            if (val === null || val === void 0)
-              return "-";
-            if (typeof val === "boolean")
-              return val ? "✅" : "❌";
-            if (typeof val === "string" && val.length > 50)
-              return val.substring(0, 50) + "...";
-            return String(val);
-          }
-        }));
-      }
-    } catch (err) {
-      console.error(err);
-      addToast("Gagal memuat data", "error");
-    } finally {
-      if (!isBg)
-        loading = false;
-    }
   }
   function getChildModalFields(childTableSlug, fkKey) {
     return (ADMIN_TABLES[childTableSlug]?.fields || []).filter((f) => f.key !== fkKey && !f.readOnly && !f.autoGenerate && f.key !== "id" && f.key !== "created_at" && f.key !== "updated_at");
@@ -339,17 +229,8 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     childDefs = CHILD_TABLE_MAP[tableName] || [];
     tableConfig = ADMIN_TABLES[tableName];
     formFields = tableConfig?.fields || [];
-    {
-      if (tableName) {
-        currentPage = 1;
-        searchTerm = "";
-        fkLookups = {};
-        loadData();
-      }
-    }
-    $$rendered = `${$$result.head += `<!-- HEAD_svelte-s1eqld_START -->${$$result.title = `<title>${escape(tableConfig?.label || tableName)} — Admin — Oratio Clinic</title>`, ""}<!-- HEAD_svelte-s1eqld_END -->`, ""} <div class="p-8 space-y-8 overflow-y-auto custom-scrollbar"><div class="flex items-end justify-between"><div><h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight mb-2">${escape(tableConfig?.label || tableName)}</h1> <p class="text-slate-500 font-medium">${escape(total)} total records in database</p></div> <div class="flex gap-3"><a href="/admin" class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors" data-svelte-h="svelte-2s5qk5"><span class="material-symbols-outlined text-[18px]">arrow_back</span>
-				Dashboard</a> ${total > 0 ? `<button class="px-4 py-2 border border-red-200 dark:border-red-900/30 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white dark:hover:bg-red-600 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 transition-all" data-svelte-h="svelte-1e0uayi"><span class="material-symbols-outlined text-[18px]">delete_sweep</span>
-					Hapus Semua</button>` : ``} <button class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50" ${total === 0 ? "disabled" : ""}>${`<span class="material-symbols-outlined text-[18px]" data-svelte-h="svelte-1fdv71x">download</span>`}
+    $$rendered = `${$$result.head += `<!-- HEAD_svelte-s1eqld_START -->${$$result.title = `<title>${escape(tableConfig?.label || tableName)} — Admin — Oratio Clinic</title>`, ""}<!-- HEAD_svelte-s1eqld_END -->`, ""} <div class="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 overflow-y-auto custom-scrollbar"><div class="flex items-end justify-between"><div><h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight mb-2">${escape(tableConfig?.label || tableName)}</h1> <p class="text-slate-500 font-medium">${escape(total)} total records in database</p></div> <div class="flex gap-3"><a href="/admin" class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors" data-svelte-h="svelte-2s5qk5"><span class="material-symbols-outlined text-[18px]">arrow_back</span>
+				Dashboard</a> ${``} <button class="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50" ${"disabled"}>${`<span class="material-symbols-outlined text-[18px]" data-svelte-h="svelte-1fdv71x">download</span>`}
 				Export</button> <button class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-bold flex items-center gap-2 shadow-lg shadow-primary/30 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all" data-svelte-h="svelte-2447j1"><span class="material-symbols-outlined text-[18px]">add</span>
 				Tambah</button></div></div> ${validate_component(AdminDataTable, "AdminDataTable").$$render(
       $$result,

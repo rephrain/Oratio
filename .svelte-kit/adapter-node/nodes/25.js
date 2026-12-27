@@ -2,11 +2,7 @@
 
 export const index = 25;
 let component_cache;
-export const component = async () => component_cache ??= (await import('../entries/pages/suster/patient/_patientId_/_page.svelte.js')).default;
-<<<<<<< HEAD
-export const imports = ["_app/immutable/nodes/25.33dbe6bc.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/index.53af2136.js","_app/immutable/chunks/stores.25574ede.js","_app/immutable/chunks/singletons.35e491a8.js","_app/immutable/chunks/index.87639c41.js","_app/immutable/chunks/paths.65acdc5e.js","_app/immutable/chunks/DataTable.1981236b.js","_app/immutable/chunks/each.6186f7ce.js","_app/immutable/chunks/formatters.c9a4971b.js"];
-=======
-export const imports = ["_app/immutable/nodes/25.4bd57417.js","_app/immutable/chunks/scheduler.58399093.js","_app/immutable/chunks/index.53af2136.js","_app/immutable/chunks/stores.28c3d9ce.js","_app/immutable/chunks/singletons.86f21b76.js","_app/immutable/chunks/index.87639c41.js","_app/immutable/chunks/paths.0bf8db75.js","_app/immutable/chunks/DataTable.1981236b.js","_app/immutable/chunks/each.6186f7ce.js","_app/immutable/chunks/formatters.c9a4971b.js","_app/immutable/chunks/constants.ff68db27.js"];
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
-export const stylesheets = ["_app/immutable/assets/DataTable.70755a72.css"];
+export const component = async () => component_cache ??= (await import('../entries/pages/suster/history/_page.svelte.js')).default;
+export const imports = ["_app/immutable/nodes/25.396360bb.js","_app/immutable/chunks/scheduler.83f0f82b.js","_app/immutable/chunks/index.11c5d023.js","_app/immutable/chunks/globals.7f7f1b26.js","_app/immutable/chunks/each.cb64a28a.js","_app/immutable/chunks/formatters.20efef7b.js","_app/immutable/chunks/RichSelect.1cc3a00d.js","_app/immutable/chunks/constants.98ce1473.js"];
+export const stylesheets = ["_app/immutable/assets/RichSelect.e94105dc.css"];
 export const fonts = [];

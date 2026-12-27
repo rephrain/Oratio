@@ -1,7 +1,7 @@
 import { c as create_ssr_component, a as subscribe, e as escape, f as add_attribute, v as validate_component, g as each } from "../../../../chunks/ssr.js";
 import { S as SearchableSelect } from "../../../../chunks/SearchableSelect.js";
 import { R as RichSelect } from "../../../../chunks/RichSelect.js";
-import { C as COUNTRY_CALLING_CODES, a as ALLERGY_REACTIONS, b as ALLERGY_CATEGORIES, d as BLOOD_TYPES } from "../../../../chunks/constants.js";
+import { C as COUNTRY_CALLING_CODES, a as ALLERGY_REACTIONS, c as ALLERGY_CATEGORIES, f as BLOOD_TYPES } from "../../../../chunks/constants.js";
 import { v as villages, d as districts, r as regencies, p as provinces, l as loadingProvince, a as loadingRegency, b as loadingDistrict, c as loadingVillage } from "../../../../chunks/wilayah.js";
 const _page_svelte_svelte_type_style_lang = "";
 const css = {
@@ -98,6 +98,7 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     pregnancy_status: false,
     tekanan_darah: "",
     doctor_id: "",
+    location_id: "",
     reason_type: "finding",
     chief_complaint_code: "",
     chief_complaint_display: ""
@@ -139,6 +140,7 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     { value: "family", label: "Keluarga" }
   ];
   let doctorOptions = [];
+  let locationOptions = [];
   async function searchComplaint(term) {
     const reasonType = form.reason_type || "finding";
     const res = await fetch(`/api/snowstorm?filter=${encodeURIComponent(term)}&type=reason_${reasonType}`);
@@ -186,7 +188,7 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
       label: c.display,
       sublabel: c.definition
     }));
-    $$rendered = `${$$result.head += `<!-- HEAD_svelte-xlx2ml_START -->${$$result.title = `<title>Pasien Baru — Oratio Clinic</title>`, ""}<!-- HEAD_svelte-xlx2ml_END -->`, ""} <div class="p-8 max-w-5xl mx-auto"><div class="mb-8" data-svelte-h="svelte-jdvws"><h2 class="text-3xl font-black text-slate-900 tracking-tight">Registrasi Pasien Baru</h2> <p class="text-slate-500 mt-1">Lengkapi formulir pendaftaran pasien untuk memulai sesi konsultasi.</p></div> <form class="flex flex-col gap-8 pb-20"> <section class="bg-white rounded-xl p-6 shadow-sm border border-slate-200"><div class="flex items-center gap-2 mb-6 text-primary" data-svelte-h="svelte-1modypf"><span class="material-symbols-outlined">badge</span> <h3 class="font-bold text-lg text-slate-800">Identitas Pasien</h3></div> <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"><div class="col-span-full md:col-span-1"><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-hm80nh">NIK <span class="text-xs text-slate-400 font-normal">(Opsional, 16 digit jika diisi)</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(errors.nik ? "border-red-500 ring-1 ring-red-500" : "", true)}" placeholder="16-digit nomor induk" type="password" inputmode="numeric" autocomplete="off" maxlength="16"${add_attribute("value", form.nik, 0)}> ${errors.nik ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.nik)}</span>` : ``}</div> <div class="col-span-full md:col-span-2"><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-jz6fbc">Nama Lengkap <span class="text-red-500">*</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(
+    $$rendered = `${$$result.head += `<!-- HEAD_svelte-xlx2ml_START -->${$$result.title = `<title>Pasien Baru — Oratio Clinic</title>`, ""}<!-- HEAD_svelte-xlx2ml_END -->`, ""} <div class="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto"><div class="mb-8" data-svelte-h="svelte-jdvws"><h2 class="text-3xl font-black text-slate-900 tracking-tight">Registrasi Pasien Baru</h2> <p class="text-slate-500 mt-1">Lengkapi formulir pendaftaran pasien untuk memulai sesi konsultasi.</p></div> <form class="flex flex-col gap-8 pb-20"> <section class="bg-white rounded-xl p-6 shadow-sm border border-slate-200"><div class="flex items-center gap-2 mb-6 text-primary" data-svelte-h="svelte-1modypf"><span class="material-symbols-outlined">badge</span> <h3 class="font-bold text-lg text-slate-800">Identitas Pasien</h3></div> <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"><div class="col-span-full md:col-span-1"><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-14evsaj">NIK <span class="text-xs text-slate-400 font-normal">(Opsional, 16 digit jika diisi)</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(errors.nik ? "border-red-500 ring-1 ring-red-500" : "", true)}" placeholder="16-digit nomor induk" type="password" inputmode="numeric" autocomplete="off" maxlength="16"${add_attribute("value", form.nik, 0)}> ${errors.nik ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.nik)}</span>` : ``}</div> <div class="col-span-full md:col-span-2"><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-jz6fbc">Nama Lengkap <span class="text-red-500">*</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(
       errors.nama_lengkap ? "border-red-500 ring-1 ring-red-500" : "",
       true
     )}" placeholder="Nama sesuai KTP" type="text"${add_attribute("value", form.nama_lengkap, 0)}> ${errors.nama_lengkap ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.nama_lengkap)}</span>` : ``}</div> <div><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-13xwy3l">Tanggal Lahir <span class="text-red-500">*</span></label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(
@@ -304,7 +306,7 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
     })}</select></div>  <input class="${"flex-1 rounded-r-lg border px-3 py-2 text-sm bg-slate-50 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all " + escape(
       errors.handphone ? "border-red-400 focus:ring-red-200 focus:border-red-400" : "border-slate-200 focus:ring-primary/30 focus:border-primary",
       true
-    )}" placeholder="812-xxxx-xxxx" type="text"${add_attribute("value", inputPhoneNumber, 0)}></div>  ${errors.handphone ? `<span class="flex items-center gap-1 text-xs text-red-500 mt-1.5"><svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg> ${escape(errors.handphone)}</span> ` : `${``}`}</div> <div><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-doko9w">Email</label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(errors.email ? "border-red-500 ring-1 ring-red-500" : "", true)}" placeholder="contoh@email.com" type="email"${add_attribute("value", form.email, 0)}> ${errors.email ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.email)}</span>` : ``}</div></div></section> <section class="bg-white rounded-xl p-6 shadow-sm border border-slate-200"><div class="flex items-center gap-2 mb-6 text-primary" data-svelte-h="svelte-1u5sa6g"><span class="material-symbols-outlined">medical_information</span> <h3 class="font-bold text-lg text-slate-800">Info Medis &amp; Vitals</h3></div> <div class="grid grid-cols-2 gap-4 mb-4"><div>${validate_component(RichSelect, "RichSelect").$$render(
+    )}" placeholder="812-xxxx-xxxx" type="text"${add_attribute("value", inputPhoneNumber, 0)}></div>  ${errors.handphone ? `<span class="flex items-center gap-1 text-xs text-red-500 mt-1.5"><svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg> ${escape(errors.handphone)}</span> ` : `${``}`}</div> <div><label class="block text-sm font-semibold text-slate-700 mb-2" data-svelte-h="svelte-doko9w">Email</label> <input class="${"w-full rounded-lg border-slate-200 bg-slate-50 focus:ring-primary focus:border-primary transition-all " + escape(errors.email ? "border-red-500 ring-1 ring-red-500" : "", true)}" placeholder="contoh@email.com" type="email"${add_attribute("value", form.email, 0)}> ${errors.email ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.email)}</span>` : ``}</div></div></section> <section class="bg-white rounded-xl p-6 shadow-sm border border-slate-200"><div class="flex items-center gap-2 mb-6 text-primary" data-svelte-h="svelte-1u5sa6g"><span class="material-symbols-outlined">medical_information</span> <h3 class="font-bold text-lg text-slate-800">Info Medis &amp; Vitals</h3></div> <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4"><div>${validate_component(RichSelect, "RichSelect").$$render(
       $$result,
       {
         label: "Gol. Darah",
@@ -351,7 +353,23 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
         }
       },
       {}
-    )}</div> ${errors.doctor_id ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.doctor_id)}</span>` : ``} <div class="mt-2 flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div> <p class="text-[11px] font-bold text-emerald-600 uppercase tracking-tight">${escape(activeDoctorsCount)} Doctors available for walk-in</p></div></div> <div>${validate_component(RichSelect, "RichSelect").$$render(
+    )}</div> ${errors.doctor_id ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.doctor_id)}</span>` : ``} <div class="mt-2 flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div> <p class="text-[11px] font-bold text-emerald-600 uppercase tracking-tight">${escape(activeDoctorsCount)} Doctors available for walk-in</p></div> <div class="mt-4"><label class="block text-sm font-semibold text-slate-700 mb-2">Pilih Lokasi / Ruangan ${locationOptions.length > 0 ? `<span class="text-red-500" data-svelte-h="svelte-mrsuxc">*</span>` : ``}</label> ${validate_component(RichSelect, "RichSelect").$$render(
+      $$result,
+      {
+        wrapperClass: "",
+        placeholder: "Pilih Ruangan...",
+        options: locationOptions,
+        required: locationOptions.length > 0,
+        value: form.location_id
+      },
+      {
+        value: ($$value) => {
+          form.location_id = $$value;
+          $$settled = false;
+        }
+      },
+      {}
+    )} ${errors.location_id ? `<span class="text-xs text-red-500 mt-1 block">${escape(errors.location_id)}</span>` : ``}</div></div> <div>${validate_component(RichSelect, "RichSelect").$$render(
       $$result,
       {
         label: "Alasan Kunjungan",

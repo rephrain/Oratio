@@ -141,7 +141,7 @@ const OdontogramChart = create_ssr_component(($$result, $$props, $$bindings, slo
     $$bindings.selectedTooth(selectedTooth);
   if ($$props.selectedSurfaceArea === void 0 && $$bindings.selectedSurfaceArea && selectedSurfaceArea !== void 0)
     $$bindings.selectedSurfaceArea(selectedSurfaceArea);
-  return `<div class="min-w-[700px] max-w-4xl mx-auto py-8"> <div class="flex justify-center mb-6"><div class="flex gap-1.5 flex-1 justify-end pr-6">${each(quadrant1, (num) => {
+  return `<div class="w-full overflow-x-auto custom-scrollbar"><div class="min-w-[700px] max-w-4xl mx-auto py-8"> <div class="flex justify-center mb-6"><div class="flex gap-1.5 flex-1 justify-end pr-6">${each(quadrant1, (num) => {
     let td = odontogramData[String(num)] || {};
     return ` ${validate_component(ToothDiagram, "ToothDiagram").$$render(
       $$result,
@@ -277,7 +277,7 @@ const OdontogramChart = create_ssr_component(($$result, $$props, $$bindings, slo
       {},
       {}
     )}`;
-  })}</div></div></div>`;
+  })}</div></div></div></div>`;
 });
 function GET() {
   try {

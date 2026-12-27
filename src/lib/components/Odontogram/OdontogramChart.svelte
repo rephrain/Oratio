@@ -31,6 +31,7 @@
 	}
 </script>
 
+<div class="w-full overflow-x-auto custom-scrollbar">
 <div class="min-w-[700px] max-w-4xl mx-auto py-8">
 	<!-- PERMANENT UPPER -->
 	<div class="flex justify-center mb-6">
@@ -139,4 +140,5 @@
 			{/each}
 		</div>
 	</div>
+</div>
 </div>

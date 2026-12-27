@@ -1,7 +1,7 @@
 <script>
 	import { page } from "$app/stores";
 	import { logout } from "$lib/stores/auth.js";
-	import { isSidebarOpen } from "$lib/stores/layout.js";
+	import { isSidebarOpen, isMobileSidebarOpen } from "$lib/stores/layout.js";
 	import ShiftTimer from "./ShiftTimer.svelte";
 
 	export let user;
@@ -53,11 +53,11 @@
 
 {#if role === "kasir"}
 	<aside
-		class="bg-forest flex flex-col h-full text-white shrink-0 shadow-lg z-20 font-display transition-all duration-300 {$isSidebarOpen ? 'w-64' : 'w-20'} relative"
+		class="bg-forest flex flex-col h-full text-white shrink-0 shadow-lg z-50 lg:z-20 font-display transition-all duration-300 fixed inset-y-0 left-0 lg:static w-64 {$isSidebarOpen ? 'lg:w-64' : 'lg:w-20'} {$isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}"
 	>
 		<!-- Toggle Button -->
 		<button
-			class="absolute -right-3 top-8 bg-white text-forest rounded-full shadow-md border border-slate-200 size-6 flex items-center justify-center hover:bg-slate-50 transition-colors z-50 focus:outline-none focus:ring-2 focus:ring-primary"
+			class="hidden lg:flex absolute -right-3 top-8 bg-white text-forest rounded-full shadow-md border border-slate-200 size-6 items-center justify-center hover:bg-slate-50 transition-colors z-50 focus:outline-none focus:ring-2 focus:ring-primary"
 			on:click={() => ($isSidebarOpen = !$isSidebarOpen)}
 			title="Toggle Sidebar"
 		>
@@ -232,10 +232,11 @@
 {:else if role === "dokter"}
 	<aside
 		class="sidebar bg-[#1E3A5F] flex flex-col text-white shadow-lg font-display"
+		class:open={$isMobileSidebarOpen}
 	>
 		<!-- Toggle Button -->
 		<button
-			class="absolute -right-3 top-8 bg-white text-[#1E3A5F] rounded-full shadow-md border border-slate-200 size-6 flex items-center justify-center hover:bg-slate-50 transition-colors z-50 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
+			class="hidden lg:flex absolute -right-3 top-8 bg-white text-[#1E3A5F] rounded-full shadow-md border border-slate-200 size-6 items-center justify-center hover:bg-slate-50 transition-colors z-50 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
 			on:click={() => ($isSidebarOpen = !$isSidebarOpen)}
 			title="Toggle Sidebar"
 		>
@@ -319,10 +320,11 @@
 {:else if role === "suster"}
 	<aside
 		class="sidebar bg-[#4C1D2F] flex flex-col text-white shadow-lg font-display"
+		class:open={$isMobileSidebarOpen}
 	>
 		<!-- Toggle Button -->
 		<button
-			class="absolute -right-3 top-8 bg-white text-[#4C1D2F] rounded-full shadow-md border border-slate-200 size-6 flex items-center justify-center hover:bg-slate-50 transition-colors z-50 focus:outline-none focus:ring-2 focus:ring-[#E11D48]"
+			class="hidden lg:flex absolute -right-3 top-8 bg-white text-[#4C1D2F] rounded-full shadow-md border border-slate-200 size-6 items-center justify-center hover:bg-slate-50 transition-colors z-50 focus:outline-none focus:ring-2 focus:ring-[#E11D48]"
 			on:click={() => ($isSidebarOpen = !$isSidebarOpen)}
 			title="Toggle Sidebar"
 		>
@@ -418,10 +420,10 @@
 		</div>
 	</aside>
 {:else}
-	<aside class="sidebar">
+	<aside class="sidebar" class:open={$isMobileSidebarOpen}>
 		<!-- Toggle Button -->
 		<button
-			class="sidebar-toggle-btn absolute -right-3 top-8 bg-white text-gray-700 rounded-full shadow-md border border-gray-200 size-6 flex items-center justify-center hover:bg-gray-50 transition-colors z-50 focus:outline-none focus:ring-2 focus:ring-primary"
+			class="sidebar-toggle-btn hidden lg:flex absolute -right-3 top-8 bg-white text-gray-700 rounded-full shadow-md border border-gray-200 size-6 items-center justify-center hover:bg-gray-50 transition-colors z-50 focus:outline-none focus:ring-2 focus:ring-primary"
 			style="width: 24px; height: 24px; top: 32px; right: -12px; cursor: pointer;"
 			on:click={() => ($isSidebarOpen = !$isSidebarOpen)}
 			title="Toggle Sidebar"

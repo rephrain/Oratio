@@ -2,6 +2,7 @@ import { d as db, e as encounters, i as statusHistory } from "./index3.js";
 import { and, eq, lt, inArray, sql } from "drizzle-orm";
 import { cleanupExpiredRefreshTokens } from "./auth.js";
 import { b as emitQueueEvent } from "./realtimeService.js";
+import { r as refreshSatusehatToken } from "./satusehat.js";
 async function runEndOfDayCron() {
   const todayStr = (/* @__PURE__ */ new Date()).toLocaleDateString("en-US", { timeZone: "Asia/Jakarta" });
   const today = new Date(todayStr);
@@ -58,6 +59,19 @@ if (process.env.ENABLE_CRON === "true") {
   }, 5 * 60 * 1e3);
   console.log("[CRON] End-of-day cron enabled");
 }
+const SATUSEHAT_REFRESH_INTERVAL_MS = 60 * 60 * 1e3;
+async function runSatusehatTokenRefresh() {
+  try {
+    const token = await refreshSatusehatToken();
+    if (token) {
+      console.log("[CRON] SATUSEHAT access token refreshed");
+    }
+  } catch (err) {
+    console.error("[CRON] SATUSEHAT token refresh failed:", err);
+  }
+}
+setInterval(runSatusehatTokenRefresh, SATUSEHAT_REFRESH_INTERVAL_MS);
+runSatusehatTokenRefresh();
 export {
   runEndOfDayCron as r
 };

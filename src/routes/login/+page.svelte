@@ -70,7 +70,7 @@
 	</div>
 
 	<div
-		class="relative z-10 w-full max-w-[1200px] flex flex-col md:flex-row items-center justify-center p-8 gap-16 animate-fadeInUp"
+		class="relative z-10 w-full max-w-[1200px] flex flex-col md:flex-row items-center justify-center p-4 sm:p-8 gap-8 lg:gap-16 animate-fadeInUp"
 	>
 		<!-- Brand Info Side -->
 		<div class="flex-1 max-w-[480px] hidden md:flex flex-col gap-6">

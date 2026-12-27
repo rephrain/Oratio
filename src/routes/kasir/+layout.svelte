@@ -3,7 +3,7 @@
 	import Sidebar from "$lib/components/Layout/Sidebar.svelte";
 	import { page } from "$app/stores";
 	import { logout } from "$lib/stores/auth.js";
-	import { isSidebarOpen, isProfileModalOpen } from "$lib/stores/layout.js";
+	import { isSidebarOpen, isMobileSidebarOpen, isProfileModalOpen } from "$lib/stores/layout.js";
 	import { isChatOpen, unreadCount } from '$lib/stores/chat.js';
 	import { isNotificationOpen, unreadNotificationCount } from '$lib/stores/notifications.js';
 	import ProfileModal from '$lib/components/Profile/ProfileModal.svelte';
@@ -15,6 +15,10 @@
 	$: currentPath = $page.url.pathname;
 
 	let showProfileMenu = false;
+
+	$: if ($page.url.pathname) {
+		isMobileSidebarOpen.set(false);
+	}
 </script>
 
 <svelte:head>
@@ -24,6 +28,15 @@
 <div
 	class="font-display text-slate-900 bg-background-light flex h-screen overflow-hidden w-full"
 >
+	{#if $isMobileSidebarOpen}
+		<button
+			type="button"
+			class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 lg:hidden cursor-default"
+			aria-label="Close navigation menu"
+			on:click={() => ($isMobileSidebarOpen = false)}
+		></button>
+	{/if}
+
 	<!-- Sidebar -->
 	<Sidebar {user} role="kasir" />
 
@@ -31,14 +44,20 @@
 	<main class="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10">
 		<!-- Header -->
 		<header
-			class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0"
+			class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0"
 		>
-			<div class="flex-1 max-w-xl">
-				<div class="relative group">
-				</div>
+			<div class="flex items-center gap-3 flex-1 min-w-0 max-w-xl">
+				<button
+					type="button"
+					class="lg:hidden p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+					on:click={() => ($isMobileSidebarOpen = !$isMobileSidebarOpen)}
+					aria-label="Toggle navigation menu"
+				>
+					<span class="material-symbols-outlined">menu</span>
+				</button>
 			</div>
-			<div class="flex items-center gap-6">
-				<div class="flex items-center gap-4">
+			<div class="flex items-center gap-2 sm:gap-4 lg:gap-6 shrink-0">
+				<div class="flex items-center gap-1 sm:gap-3 lg:gap-4">
 					<button
 						class="p-2 text-slate-500 hover:bg-slate-100 rounded-full relative transition-colors"
 						on:click={() => ($isNotificationOpen = !$isNotificationOpen)}
@@ -72,7 +91,7 @@
 						on:blur={() =>
 							setTimeout(() => (showProfileMenu = false), 200)}
 					>
-						<div class="text-right">
+						<div class="text-right hidden sm:block">
 							<p
 								class="text-sm font-semibold text-slate-900 leading-none"
 							>

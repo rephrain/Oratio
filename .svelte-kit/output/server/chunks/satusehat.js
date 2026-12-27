@@ -1,8 +1,8 @@
 import { b as private_env } from "./shared-server.js";
-import { d as db, F as satusehatDentalCodes, p as patients, e as encounters, f as patientAllergy, u as users, t as terminologyMaster, B as locations, i as statusHistory, j as encounterOdontograms, o as odontogramTeeth, q as odontogramDiagnoses, r as odontogramProcedures, w as encounterReferrals, c as patientDiseaseHistory, v as encounterPrescriptions, g as patientMedication, k as odontogramSurfaces, l as odontogramRestorations, G as encounterEducation, H as satusehatObservations } from "./index3.js";
+import { d as db, F as satusehatDentalCodes, p as patients, e as encounters, f as patientAllergy, u as users, t as terminologyMaster, B as locations, i as statusHistory, j as encounterOdontograms, o as odontogramTeeth, q as odontogramDiagnoses, r as odontogramProcedures, G as encounterDiagnoses, H as encounterProcedures, w as encounterReferrals, c as patientDiseaseHistory, v as encounterPrescriptions, g as patientMedication, k as odontogramSurfaces, l as odontogramRestorations, I as encounterEducation, J as satusehatObservations } from "./index3.js";
 import { eq, and, isNotNull, desc, isNull, inArray, asc } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { F as FOLLOW_UP_CODES } from "./constants.js";
+import { D as DIAGNOSIS_ROLES, E as EDUCATION_CODES, F as FOLLOW_UP_CODES, m as mapUomToOrderableDrugForm, O as ORDERABLE_DRUG_FORM_MAP, b as ORDERABLE_DRUG_FORM_SYSTEM } from "./constants.js";
 const S = "http://snomed.info/sct";
 const C = "http://terminology.kemkes.go.id/CodeSystem/clinical-term";
 const TEETH = {
@@ -307,8 +307,8 @@ function validateEnv() {
     throw new Error("SATUSEHAT env variables are missing");
   }
 }
-async function getToken() {
-  if (cachedToken && Date.now() < tokenExpiry) {
+async function getToken(forceRefresh = false) {
+  if (!forceRefresh && cachedToken && Date.now() < tokenExpiry) {
     return cachedToken;
   }
   validateEnv();
@@ -329,12 +329,19 @@ async function getToken() {
     }
     const data = await res.json();
     cachedToken = data.access_token;
-    tokenExpiry = Date.now() + (data.expires_in - 60) * 1e3;
+    const expiresInSec = Number(data.expires_in) || 3600;
+    tokenExpiry = Date.now() + Math.max(expiresInSec - 60, 60) * 1e3;
     return cachedToken;
   } catch (error) {
     console.error("SatuSehat token error:", error);
     throw error;
   }
+}
+async function refreshSatusehatToken() {
+  if (!SATUSEHAT_CLIENT_ID || !SATUSEHAT_CLIENT_SECRET) {
+    return null;
+  }
+  return getToken(true);
 }
 async function searchKFA(keyword, page = 1, size = 10, merkType = null) {
   const token = await getToken();
@@ -716,6 +723,28 @@ async function syncPatientAllergiesToSatusehat({
   }
   return results;
 }
+const ENCOUNTER_STATUS_MAP = {
+  "Planned": "planned",
+  "In Progress": "in-progress",
+  "On Hold": "on-hold",
+  "Discharged": "finished",
+  "Completed": "finished",
+  "Cancelled": "cancelled",
+  "Discontinued": "cancelled"
+};
+const STATUS_HISTORY_MAP = {
+  "Arrived": "arrived",
+  "In Progress": "in-progress",
+  "Finished": "finished"
+};
+function mapEncounterStatusToFhir(encounterStatus, statusHistoryRows = []) {
+  if (encounterStatus === "Planned") {
+    const hasArrived = statusHistoryRows.some((r) => r.status === "Arrived");
+    return hasArrived ? "arrived" : "planned";
+  }
+  return ENCOUNTER_STATUS_MAP[encounterStatus] || "arrived";
+}
+const DIAGNOSIS_ROLE_MAP = new Map(DIAGNOSIS_ROLES.map((r) => [r.code, r]));
 function resolveDiagnosisUse({ diagnosisRow, encounter, proceduresCount = 0, hasToothProcedure = false }) {
   let roleCode = diagnosisRow?.diagnosis_role;
   if (!roleCode || !DIAGNOSIS_ROLE_MAP.has(roleCode)) {
@@ -968,12 +997,15 @@ async function syncEncounterToSatusehat(encounterId) {
   }
   let diagnosisEntries = [];
   if (encounter.satusehat_encounter_id) {
+    const allDiagRows = [];
+    let totalProceduresCount = 0;
+    const toothIdsWithProcedures = /* @__PURE__ */ new Set();
     const odontoList = await db.select({ id: encounterOdontograms.id }).from(encounterOdontograms).where(eq(encounterOdontograms.encounter_id, encounterId)).limit(1);
     if (odontoList.length > 0) {
       const teeth = await db.select({ id: odontogramTeeth.id }).from(odontogramTeeth).where(eq(odontogramTeeth.odontogram_id, odontoList[0].id));
       const toothIds = teeth.map((t) => t.id);
       if (toothIds.length > 0) {
-        const diagRows = await db.select({
+        const odoDiagRows = await db.select({
           id: odontogramDiagnoses.id,
           satusehat_id: odontogramDiagnoses.satusehat_id,
           tooth_id: odontogramDiagnoses.tooth_id,
@@ -983,14 +1015,34 @@ async function syncEncounterToSatusehat(encounterId) {
           created_at: odontogramDiagnoses.created_at,
           icd10_display: terminologyMaster.display
         }).from(odontogramDiagnoses).leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id)).where(inArray(odontogramDiagnoses.tooth_id, toothIds));
-        const procRows = await db.select({ tooth_id: odontogramProcedures.tooth_id }).from(odontogramProcedures).where(inArray(odontogramProcedures.tooth_id, toothIds));
-        diagnosisEntries = buildEncounterDiagnosisList({
-          diagnosisRows: diagRows,
-          encounter,
-          proceduresCount: procRows.length,
-          toothIdsWithProcedures: new Set(procRows.map((p) => p.tooth_id))
-        });
+        const odoProcRows = await db.select({ tooth_id: odontogramProcedures.tooth_id }).from(odontogramProcedures).where(inArray(odontogramProcedures.tooth_id, toothIds));
+        allDiagRows.push(...odoDiagRows);
+        totalProceduresCount += odoProcRows.length;
+        for (const p of odoProcRows)
+          toothIdsWithProcedures.add(p.tooth_id);
       }
+    }
+    const soapDiagRows = await db.select({
+      id: encounterDiagnoses.id,
+      satusehat_id: encounterDiagnoses.satusehat_id,
+      icd10_id: encounterDiagnoses.icd10_id,
+      is_primary: encounterDiagnoses.is_primary,
+      diagnosis_role: encounterDiagnoses.diagnosis_role,
+      created_at: encounterDiagnoses.created_at,
+      icd10_display: terminologyMaster.display
+    }).from(encounterDiagnoses).leftJoin(terminologyMaster, eq(encounterDiagnoses.icd10_id, terminologyMaster.id)).where(eq(encounterDiagnoses.encounter_id, encounterId));
+    for (const sd of soapDiagRows) {
+      allDiagRows.push({ ...sd, tooth_id: null });
+    }
+    const soapProcRows = await db.select({ id: encounterProcedures.id }).from(encounterProcedures).where(eq(encounterProcedures.encounter_id, encounterId));
+    totalProceduresCount += soapProcRows.length;
+    if (allDiagRows.length > 0) {
+      diagnosisEntries = buildEncounterDiagnosisList({
+        diagnosisRows: allDiagRows,
+        encounter,
+        proceduresCount: totalProceduresCount,
+        toothIdsWithProcedures
+      });
     }
   }
   let referralRows = [];
@@ -1248,81 +1300,120 @@ async function syncEncounterDiagnosisConditions(encounterId) {
   if (!patient?.ihs_number)
     return [];
   const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+  const results = [];
   const odontoList = await db.select({ id: encounterOdontograms.id }).from(encounterOdontograms).where(eq(encounterOdontograms.encounter_id, encounterId)).limit(1);
-  if (odontoList.length === 0)
-    return [];
-  const teeth = await db.select({
-    id: odontogramTeeth.id,
-    tooth_number: odontogramTeeth.tooth_number
-  }).from(odontogramTeeth).where(eq(odontogramTeeth.odontogram_id, odontoList[0].id));
-  if (teeth.length === 0)
-    return [];
-  const toothIds = teeth.map((t) => t.id);
-  const toothNumberById = new Map(teeth.map((t) => [t.id, t.tooth_number]));
-  const diagRows = await db.select({
-    id: odontogramDiagnoses.id,
-    satusehat_id: odontogramDiagnoses.satusehat_id,
-    tooth_id: odontogramDiagnoses.tooth_id,
-    icd10_id: odontogramDiagnoses.icd10_id,
-    created_at: odontogramDiagnoses.created_at,
+  if (odontoList.length > 0) {
+    const teeth = await db.select({
+      id: odontogramTeeth.id,
+      tooth_number: odontogramTeeth.tooth_number
+    }).from(odontogramTeeth).where(eq(odontogramTeeth.odontogram_id, odontoList[0].id));
+    if (teeth.length > 0) {
+      const toothIds = teeth.map((t) => t.id);
+      const toothNumberById = new Map(teeth.map((t) => [t.id, t.tooth_number]));
+      const diagRows = await db.select({
+        id: odontogramDiagnoses.id,
+        satusehat_id: odontogramDiagnoses.satusehat_id,
+        tooth_id: odontogramDiagnoses.tooth_id,
+        icd10_id: odontogramDiagnoses.icd10_id,
+        created_at: odontogramDiagnoses.created_at,
+        codeSystem: terminologyMaster.system,
+        code: terminologyMaster.code,
+        display: terminologyMaster.display
+      }).from(odontogramDiagnoses).leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id)).where(inArray(odontogramDiagnoses.tooth_id, toothIds)).orderBy(asc(odontogramDiagnoses.created_at));
+      const groups = /* @__PURE__ */ new Map();
+      for (const row of diagRows) {
+        if (!row.icd10_id || !row.code || !row.display)
+          continue;
+        const toothNum = toothNumberById.get(row.tooth_id);
+        const existing = groups.get(row.icd10_id);
+        if (!existing) {
+          groups.set(row.icd10_id, {
+            icd10_id: row.icd10_id,
+            representativeId: row.id,
+            satusehat_id: row.satusehat_id || null,
+            created_at: row.created_at,
+            codeSystem: row.codeSystem || "ICD-10",
+            code: row.code,
+            display: row.display,
+            rowIds: [row.id],
+            toothNumbers: toothNum ? [toothNum] : []
+          });
+        } else {
+          existing.rowIds.push(row.id);
+          if (!existing.satusehat_id && row.satusehat_id)
+            existing.satusehat_id = row.satusehat_id;
+          if (toothNum && !existing.toothNumbers.includes(toothNum))
+            existing.toothNumbers.push(toothNum);
+        }
+      }
+      for (const group of groups.values()) {
+        const noteText = group.toothNumbers.length > 0 ? `${group.toothNumbers.length === 1 ? "Tooth" : "Teeth"} ${group.toothNumbers.join(", ")}` : null;
+        try {
+          const payload = buildConditionPayload({
+            satusehatId: group.satusehat_id,
+            identifierValue: group.representativeId,
+            categoryCode: "encounter-diagnosis",
+            codeSystem: group.codeSystem,
+            code: group.code,
+            display: group.display,
+            patient,
+            satusehatEncounterId: encounter.satusehat_encounter_id,
+            recordedDate: group.created_at,
+            recorder: doctor,
+            noteText
+          });
+          const synced = await sendConditionResource(payload);
+          const conditionId = synced?.id || group.satusehat_id;
+          if (conditionId) {
+            await db.update(odontogramDiagnoses).set({
+              satusehat_id: conditionId,
+              satusehat_sent_at: /* @__PURE__ */ new Date()
+            }).where(inArray(odontogramDiagnoses.id, group.rowIds));
+            results.push({ icd10_id: group.icd10_id, satusehat_id: conditionId });
+          }
+        } catch (err) {
+          console.error(`SATUSEHAT Diagnosis Condition sync error (${group.code}):`, err);
+        }
+      }
+    }
+  }
+  const soapDiagRows = await db.select({
+    id: encounterDiagnoses.id,
+    satusehat_id: encounterDiagnoses.satusehat_id,
+    icd10_id: encounterDiagnoses.icd10_id,
+    created_at: encounterDiagnoses.created_at,
     codeSystem: terminologyMaster.system,
     code: terminologyMaster.code,
     display: terminologyMaster.display
-  }).from(odontogramDiagnoses).leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id)).where(inArray(odontogramDiagnoses.tooth_id, toothIds)).orderBy(asc(odontogramDiagnoses.created_at));
-  const groups = /* @__PURE__ */ new Map();
-  for (const row of diagRows) {
+  }).from(encounterDiagnoses).leftJoin(terminologyMaster, eq(encounterDiagnoses.icd10_id, terminologyMaster.id)).where(eq(encounterDiagnoses.encounter_id, encounterId)).orderBy(asc(encounterDiagnoses.created_at));
+  for (const row of soapDiagRows) {
     if (!row.icd10_id || !row.code || !row.display)
       continue;
-    const toothNum = toothNumberById.get(row.tooth_id);
-    const existing = groups.get(row.icd10_id);
-    if (!existing) {
-      groups.set(row.icd10_id, {
-        icd10_id: row.icd10_id,
-        representativeId: row.id,
-        satusehat_id: row.satusehat_id || null,
-        created_at: row.created_at,
+    try {
+      const payload = buildConditionPayload({
+        satusehatId: row.satusehat_id,
+        identifierValue: row.id,
+        categoryCode: "encounter-diagnosis",
         codeSystem: row.codeSystem || "ICD-10",
         code: row.code,
         display: row.display,
-        rowIds: [row.id],
-        toothNumbers: toothNum ? [toothNum] : []
-      });
-    } else {
-      existing.rowIds.push(row.id);
-      if (!existing.satusehat_id && row.satusehat_id)
-        existing.satusehat_id = row.satusehat_id;
-      if (toothNum && !existing.toothNumbers.includes(toothNum))
-        existing.toothNumbers.push(toothNum);
-    }
-  }
-  const results = [];
-  for (const group of groups.values()) {
-    const noteText = group.toothNumbers.length > 0 ? `${group.toothNumbers.length === 1 ? "Tooth" : "Teeth"} ${group.toothNumbers.join(", ")}` : null;
-    try {
-      const payload = buildConditionPayload({
-        satusehatId: group.satusehat_id,
-        identifierValue: group.representativeId,
-        categoryCode: "encounter-diagnosis",
-        codeSystem: group.codeSystem,
-        code: group.code,
-        display: group.display,
         patient,
         satusehatEncounterId: encounter.satusehat_encounter_id,
-        recordedDate: group.created_at,
+        recordedDate: row.created_at,
         recorder: doctor,
-        noteText
+        noteText: null
       });
       const synced = await sendConditionResource(payload);
-      const conditionId = synced?.id || group.satusehat_id;
+      const conditionId = synced?.id || row.satusehat_id;
       if (conditionId) {
-        await db.update(odontogramDiagnoses).set({
+        await db.update(encounterDiagnoses).set({
           satusehat_id: conditionId,
           satusehat_sent_at: /* @__PURE__ */ new Date()
-        }).where(inArray(odontogramDiagnoses.id, group.rowIds));
-        results.push({ icd10_id: group.icd10_id, satusehat_id: conditionId });
+        }).where(eq(encounterDiagnoses.id, row.id));
+        results.push({ icd10_id: row.icd10_id, satusehat_id: conditionId });
       }
     } catch (err) {
-      console.error(`SATUSEHAT Diagnosis Condition sync error (${group.code}):`, err);
+      console.error(`SATUSEHAT SOAP Diagnosis Condition sync error (${row.code}):`, err);
     }
   }
   return results;
@@ -1386,7 +1477,7 @@ function buildMedicationPayload({
         valueCodeableConcept: {
           coding: [
             {
-              system: "https://terminology.kemkes.go.id/CodeSystem/medication-type",
+              system: "http://terminology.kemkes.go.id/CodeSystem/medication-type",
               code: "NC",
               display: "Non-compound"
             }
@@ -1395,38 +1486,6 @@ function buildMedicationPayload({
       }
     ]
   };
-}
-const UOM_TO_ORDERABLE_DRUG_FORM = {
-  tablet: "TAB",
-  tab: "TAB",
-  kapsul: "CAP",
-  capsule: "CAP",
-  cap: "CAP",
-  kaplet: "TAB",
-  botol: "BTL",
-  bottle: "BTL",
-  btl: "BTL",
-  ampul: "AMP",
-  ampoule: "AMP",
-  amp: "AMP",
-  vial: "VIAL",
-  tube: "TUBE",
-  sirup: "SYR",
-  syrup: "SYR",
-  syr: "SYR",
-  suppositoria: "SUPP",
-  suppository: "SUPP",
-  supp: "SUPP",
-  sachet: "SCH",
-  sch: "SCH",
-  tetes: "DROP",
-  drop: "DROP"
-};
-function mapUomToOrderableDrugForm(unit) {
-  if (!unit)
-    return null;
-  const trimmed = String(unit).trim();
-  return UOM_TO_ORDERABLE_DRUG_FORM[trimmed.toLowerCase()] || trimmed.toUpperCase();
 }
 function buildMedicationRequestPayload({
   prescription,
@@ -1520,15 +1579,18 @@ function buildMedicationRequestPayload({
     ];
   }
   if (prescription.quantity && prescription.quantity_unit) {
-    const unitCode = mapUomToOrderableDrugForm(prescription.quantity_unit);
-    payload.dispenseRequest = {
-      quantity: {
-        value: Number(prescription.quantity),
-        unit: unitCode,
-        system: "http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm",
-        code: unitCode
-      }
-    };
+    const unitCode = mapUomToOrderableDrugForm(prescription.quantity_unit, prescription.dosage_form);
+    if (unitCode) {
+      const formMeta = ORDERABLE_DRUG_FORM_MAP[unitCode];
+      payload.dispenseRequest = {
+        quantity: {
+          value: Number(prescription.quantity),
+          unit: formMeta?.display || unitCode,
+          system: ORDERABLE_DRUG_FORM_SYSTEM,
+          code: unitCode
+        }
+      };
+    }
   }
   return payload;
 }
@@ -1580,18 +1642,7 @@ function buildMedicationStatementPayload({
   }
   return payload;
 }
-async function syncEncounterPrescriptionsToSatusehat(encounterId) {
-  if (!encounterId)
-    return [];
-  const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
-  if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id) {
-    return [];
-  }
-  const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
-  if (!patient?.ihs_number)
-    return [];
-  const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
-  let primaryDiagnosis = null;
+async function getPrimaryDiagnosisForEncounter(encounterId) {
   const odontoList = await db.select({ id: encounterOdontograms.id }).from(encounterOdontograms).where(eq(encounterOdontograms.encounter_id, encounterId)).limit(1);
   if (odontoList.length > 0) {
     const teeth = await db.select({ id: odontogramTeeth.id }).from(odontogramTeeth).where(eq(odontogramTeeth.odontogram_id, odontoList[0].id));
@@ -1604,10 +1655,33 @@ async function syncEncounterPrescriptionsToSatusehat(encounterId) {
         display: terminologyMaster.display
       }).from(odontogramDiagnoses).leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id)).where(inArray(odontogramDiagnoses.tooth_id, toothIds)).orderBy(desc(odontogramDiagnoses.is_primary), asc(odontogramDiagnoses.created_at)).limit(1);
       if (diagRows.length > 0 && diagRows[0].code && diagRows[0].display) {
-        primaryDiagnosis = diagRows[0];
+        return diagRows[0];
       }
     }
   }
+  const soapDiagRows = await db.select({
+    is_primary: encounterDiagnoses.is_primary,
+    created_at: encounterDiagnoses.created_at,
+    code: terminologyMaster.code,
+    display: terminologyMaster.display
+  }).from(encounterDiagnoses).leftJoin(terminologyMaster, eq(encounterDiagnoses.icd10_id, terminologyMaster.id)).where(eq(encounterDiagnoses.encounter_id, encounterId)).orderBy(desc(encounterDiagnoses.is_primary), asc(encounterDiagnoses.created_at)).limit(1);
+  if (soapDiagRows.length > 0 && soapDiagRows[0].code && soapDiagRows[0].display) {
+    return soapDiagRows[0];
+  }
+  return null;
+}
+async function syncEncounterPrescriptionsToSatusehat(encounterId) {
+  if (!encounterId)
+    return [];
+  const [encounter] = await db.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
+  if (!encounter || !encounter.send_to_satusehat || !encounter.satusehat_encounter_id) {
+    return [];
+  }
+  const [patient] = await db.select().from(patients).where(eq(patients.id, encounter.patient_id)).limit(1);
+  if (!patient?.ihs_number)
+    return [];
+  const [doctor] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
+  const primaryDiagnosis = await getPrimaryDiagnosisForEncounter(encounterId);
   const rows = await db.select({
     id: encounterPrescriptions.id,
     terminology_id: encounterPrescriptions.terminology_id,
@@ -1744,6 +1818,20 @@ async function syncPatientMedicationsToSatusehat({
   }
   return results;
 }
+const LOINC_SYSTEM = "http://loinc.org";
+const SNOMED_SYSTEM = "http://snomed.info/sct";
+const CLINICAL_TERM_SYSTEM = "http://terminology.kemkes.go.id/CodeSystem/clinical-term";
+const BLOOD_TYPE_MAP = {
+  A: { code: "LA19710-5", display: "Group A" },
+  B: { code: "LA19709-7", display: "Group B" },
+  AB: { code: "LA28449-9", display: "Group AB" },
+  O: { code: "LA19708-9", display: "Group O" }
+};
+const RHESUS_MAP = {
+  "+": { code: "LA6576-8", display: "Positive" },
+  "-": { code: "LA6577-6", display: "Negative" }
+};
+const FILLED_MATERIALS = /* @__PURE__ */ new Set(["amf", "gif", "gif_fill", "cof", "cef", "tcf", "uif"]);
 function buildObservationPayload({
   satusehatId = null,
   identifierValue,
@@ -1810,6 +1898,7 @@ function buildObservationPayload({
       reference: `Encounter/${satusehatEncounterId}`
     },
     effectiveDateTime: formatSatusehatUtcTimestamp(effectiveDateTime),
+    issued: formatSatusehatUtcTimestamp(effectiveDateTime),
     performer: [
       {
         reference: `Practitioner/${performer.ihs_practitioner_id}`,
@@ -2262,6 +2351,16 @@ async function syncEncounterOdontogramObservations(encounterId) {
   }
   return results;
 }
+const EDUCATION_CODE_MAP = new Map(EDUCATION_CODES.map((e) => [e.key, e]));
+async function resolveEncounterLocation(encounter) {
+  if (encounter?.location_id) {
+    const [loc] = await db.select().from(locations).where(eq(locations.id, encounter.location_id)).limit(1);
+    if (loc)
+      return loc;
+  }
+  const [firstLoc] = await db.select().from(locations).orderBy(asc(locations.created_at)).limit(1);
+  return firstLoc || (private_env.SATUSEHAT_LOCATION_ID ? { id: private_env.SATUSEHAT_LOCATION_ID, name: private_env.SATUSEHAT_LOCATION_NAME || "Poli Gigi" } : null);
+}
 function buildProcedurePayload({
   satusehatId = null,
   identifierValue,
@@ -2365,115 +2464,162 @@ async function syncEncounterProceduresToSatusehat(encounterId) {
   if (!doctor?.ihs_practitioner_id)
     return [];
   const location = await resolveEncounterLocation(encounter);
+  const results = [];
   const odontoList = await db.select({ id: encounterOdontograms.id }).from(encounterOdontograms).where(eq(encounterOdontograms.encounter_id, encounterId)).limit(1);
-  if (odontoList.length === 0)
-    return [];
-  const teeth = await db.select({
+  const teeth = odontoList.length > 0 ? await db.select({
     id: odontogramTeeth.id,
     tooth_number: odontogramTeeth.tooth_number
-  }).from(odontogramTeeth).where(eq(odontogramTeeth.odontogram_id, odontoList[0].id));
-  if (teeth.length === 0)
-    return [];
-  const toothIds = teeth.map((t) => t.id);
-  const toothNumberById = new Map(teeth.map((t) => [t.id, t.tooth_number]));
-  const performerUsers = alias(users, "proc_performers");
-  const procRows = await db.select({
-    id: odontogramProcedures.id,
-    tooth_id: odontogramProcedures.tooth_id,
-    icd9cm_id: odontogramProcedures.icd9cm_id,
-    status: odontogramProcedures.status,
-    performed_at: odontogramProcedures.performed_at,
-    satusehat_id: odontogramProcedures.satusehat_id,
-    created_at: odontogramProcedures.created_at,
+  }).from(odontogramTeeth).where(eq(odontogramTeeth.odontogram_id, odontoList[0].id)) : [];
+  if (teeth.length > 0) {
+    const toothIds = teeth.map((t) => t.id);
+    const toothNumberById = new Map(teeth.map((t) => [t.id, t.tooth_number]));
+    const performerUsers = alias(users, "proc_performers");
+    const procRows = await db.select({
+      id: odontogramProcedures.id,
+      tooth_id: odontogramProcedures.tooth_id,
+      icd9cm_id: odontogramProcedures.icd9cm_id,
+      status: odontogramProcedures.status,
+      performed_at: odontogramProcedures.performed_at,
+      satusehat_id: odontogramProcedures.satusehat_id,
+      created_at: odontogramProcedures.created_at,
+      codeSystem: terminologyMaster.system,
+      code: terminologyMaster.code,
+      display: terminologyMaster.display,
+      performer_ihs_id: performerUsers.ihs_practitioner_id,
+      performer_name: performerUsers.name
+    }).from(odontogramProcedures).leftJoin(terminologyMaster, eq(odontogramProcedures.icd9cm_id, terminologyMaster.id)).leftJoin(performerUsers, eq(odontogramProcedures.performed_by, performerUsers.id)).where(inArray(odontogramProcedures.tooth_id, toothIds)).orderBy(asc(odontogramProcedures.created_at));
+    if (procRows.length > 0) {
+      const diagRows = await db.select({
+        tooth_id: odontogramDiagnoses.tooth_id,
+        is_primary: odontogramDiagnoses.is_primary,
+        created_at: odontogramDiagnoses.created_at,
+        code: terminologyMaster.code,
+        display: terminologyMaster.display
+      }).from(odontogramDiagnoses).leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id)).where(inArray(odontogramDiagnoses.tooth_id, toothIds)).orderBy(desc(odontogramDiagnoses.is_primary), asc(odontogramDiagnoses.created_at));
+      const primaryDiagByTooth = /* @__PURE__ */ new Map();
+      for (const d of diagRows) {
+        if (d.code && d.display && !primaryDiagByTooth.has(d.tooth_id)) {
+          primaryDiagByTooth.set(d.tooth_id, { code: d.code, display: d.display });
+        }
+      }
+      const groups = /* @__PURE__ */ new Map();
+      for (const row of procRows) {
+        if (row.codeSystem !== "ICD-9-CM" || !row.code || !row.display) {
+          console.warn(`Skipping SATUSEHAT Procedure sync (${row.id}): missing ICD-9-CM terminology`);
+          continue;
+        }
+        const toothNum = toothNumberById.get(row.tooth_id);
+        const existing = groups.get(row.icd9cm_id);
+        if (!existing) {
+          groups.set(row.icd9cm_id, {
+            icd9cm_id: row.icd9cm_id,
+            code: row.code,
+            display: row.display,
+            status: row.status || "completed",
+            performedDateTime: row.performed_at || row.created_at,
+            satusehat_id: row.satusehat_id || null,
+            performer: row.performer_ihs_id ? { ihs_practitioner_id: row.performer_ihs_id, name: row.performer_name } : doctor,
+            reasonCode: primaryDiagByTooth.get(row.tooth_id) || null,
+            rowIds: [row.id],
+            toothNumbers: toothNum ? [toothNum] : []
+          });
+        } else {
+          existing.rowIds.push(row.id);
+          if (!existing.satusehat_id && row.satusehat_id)
+            existing.satusehat_id = row.satusehat_id;
+          if (!existing.reasonCode && primaryDiagByTooth.get(row.tooth_id)) {
+            existing.reasonCode = primaryDiagByTooth.get(row.tooth_id);
+          }
+          if (toothNum && !existing.toothNumbers.includes(toothNum))
+            existing.toothNumbers.push(toothNum);
+        }
+      }
+      for (const group of groups.values()) {
+        const bodySite = [];
+        for (const toothNum of group.toothNumbers) {
+          const mappedTooth = await lookupDentalCode("tooth", toothNum);
+          if (mappedTooth) {
+            bodySite.push({ coding: [mappedTooth] });
+          }
+        }
+        try {
+          const payload = buildProcedurePayload({
+            satusehatId: group.satusehat_id,
+            identifierValue: `${encounterId}-${group.code}`,
+            status: group.status,
+            codeSystem: "http://hl7.org/fhir/sid/icd-9-cm",
+            code: group.code,
+            display: group.display,
+            patient,
+            satusehatEncounterId: encounter.satusehat_encounter_id,
+            performedDateTime: group.performedDateTime,
+            performer: group.performer,
+            location,
+            reasonCode: group.reasonCode,
+            bodySite
+          });
+          const synced = await sendFhirResource("Procedure", payload);
+          const procedureId = synced?.id || group.satusehat_id;
+          if (procedureId) {
+            await db.update(odontogramProcedures).set({
+              satusehat_id: procedureId,
+              satusehat_sent_at: /* @__PURE__ */ new Date()
+            }).where(inArray(odontogramProcedures.id, group.rowIds));
+            results.push({ icd9cm_id: group.icd9cm_id, satusehat_id: procedureId });
+          }
+        } catch (err) {
+          console.error(`SATUSEHAT Procedure sync error (${group.code}):`, err);
+        }
+      }
+    }
+  }
+  const soapPerfUsers = alias(users, "soap_proc_performers");
+  const soapProcRows = await db.select({
+    id: encounterProcedures.id,
+    icd9cm_id: encounterProcedures.icd9cm_id,
+    status: encounterProcedures.status,
+    performed_at: encounterProcedures.performed_at,
+    satusehat_id: encounterProcedures.satusehat_id,
+    created_at: encounterProcedures.created_at,
     codeSystem: terminologyMaster.system,
     code: terminologyMaster.code,
     display: terminologyMaster.display,
-    performer_ihs_id: performerUsers.ihs_practitioner_id,
-    performer_name: performerUsers.name
-  }).from(odontogramProcedures).leftJoin(terminologyMaster, eq(odontogramProcedures.icd9cm_id, terminologyMaster.id)).leftJoin(performerUsers, eq(odontogramProcedures.performed_by, performerUsers.id)).where(inArray(odontogramProcedures.tooth_id, toothIds)).orderBy(asc(odontogramProcedures.created_at));
-  if (procRows.length === 0)
-    return [];
-  const diagRows = await db.select({
-    tooth_id: odontogramDiagnoses.tooth_id,
-    is_primary: odontogramDiagnoses.is_primary,
-    created_at: odontogramDiagnoses.created_at,
-    code: terminologyMaster.code,
-    display: terminologyMaster.display
-  }).from(odontogramDiagnoses).leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id)).where(inArray(odontogramDiagnoses.tooth_id, toothIds)).orderBy(desc(odontogramDiagnoses.is_primary), asc(odontogramDiagnoses.created_at));
-  const primaryDiagByTooth = /* @__PURE__ */ new Map();
-  for (const d of diagRows) {
-    if (d.code && d.display && !primaryDiagByTooth.has(d.tooth_id)) {
-      primaryDiagByTooth.set(d.tooth_id, { code: d.code, display: d.display });
-    }
-  }
-  const groups = /* @__PURE__ */ new Map();
-  for (const row of procRows) {
-    if (row.codeSystem !== "ICD-9-CM" || !row.code || !row.display) {
-      console.warn(`Skipping SATUSEHAT Procedure sync (${row.id}): missing ICD-9-CM terminology`);
-      continue;
-    }
-    const toothNum = toothNumberById.get(row.tooth_id);
-    const existing = groups.get(row.icd9cm_id);
-    if (!existing) {
-      groups.set(row.icd9cm_id, {
-        icd9cm_id: row.icd9cm_id,
-        code: row.code,
-        display: row.display,
-        status: row.status || "completed",
-        performedDateTime: row.performed_at || row.created_at,
-        satusehat_id: row.satusehat_id || null,
-        performer: row.performer_ihs_id ? { ihs_practitioner_id: row.performer_ihs_id, name: row.performer_name } : doctor,
-        reasonCode: primaryDiagByTooth.get(row.tooth_id) || null,
-        rowIds: [row.id],
-        toothNumbers: toothNum ? [toothNum] : []
-      });
-    } else {
-      existing.rowIds.push(row.id);
-      if (!existing.satusehat_id && row.satusehat_id)
-        existing.satusehat_id = row.satusehat_id;
-      if (!existing.reasonCode && primaryDiagByTooth.get(row.tooth_id)) {
-        existing.reasonCode = primaryDiagByTooth.get(row.tooth_id);
+    performer_ihs_id: soapPerfUsers.ihs_practitioner_id,
+    performer_name: soapPerfUsers.name
+  }).from(encounterProcedures).leftJoin(terminologyMaster, eq(encounterProcedures.icd9cm_id, terminologyMaster.id)).leftJoin(soapPerfUsers, eq(encounterProcedures.performed_by, soapPerfUsers.id)).where(eq(encounterProcedures.encounter_id, encounterId)).orderBy(asc(encounterProcedures.created_at));
+  if (soapProcRows.length > 0) {
+    const primarySoapDiag = await getPrimaryDiagnosisForEncounter(encounterId);
+    for (const row of soapProcRows) {
+      if (row.codeSystem !== "ICD-9-CM" || !row.code || !row.display)
+        continue;
+      try {
+        const payload = buildProcedurePayload({
+          satusehatId: row.satusehat_id,
+          identifierValue: `${encounterId}-${row.code}`,
+          status: row.status || "completed",
+          codeSystem: "http://hl7.org/fhir/sid/icd-9-cm",
+          code: row.code,
+          display: row.display,
+          patient,
+          satusehatEncounterId: encounter.satusehat_encounter_id,
+          performedDateTime: row.performed_at || row.created_at,
+          performer: row.performer_ihs_id ? { ihs_practitioner_id: row.performer_ihs_id, name: row.performer_name } : doctor,
+          location,
+          reasonCode: primarySoapDiag,
+          bodySite: []
+        });
+        const synced = await sendFhirResource("Procedure", payload);
+        const procedureId = synced?.id || row.satusehat_id;
+        if (procedureId) {
+          await db.update(encounterProcedures).set({
+            satusehat_id: procedureId,
+            satusehat_sent_at: /* @__PURE__ */ new Date()
+          }).where(eq(encounterProcedures.id, row.id));
+          results.push({ icd9cm_id: row.icd9cm_id, satusehat_id: procedureId });
+        }
+      } catch (err) {
+        console.error(`SATUSEHAT SOAP Procedure sync error (${row.code}):`, err);
       }
-      if (toothNum && !existing.toothNumbers.includes(toothNum))
-        existing.toothNumbers.push(toothNum);
-    }
-  }
-  const results = [];
-  for (const group of groups.values()) {
-    const bodySite = [];
-    for (const toothNum of group.toothNumbers) {
-      const mappedTooth = await lookupDentalCode("tooth", toothNum);
-      if (mappedTooth) {
-        bodySite.push({ coding: [mappedTooth] });
-      }
-    }
-    try {
-      const payload = buildProcedurePayload({
-        satusehatId: group.satusehat_id,
-        identifierValue: `${encounterId}-${group.code}`,
-        status: group.status,
-        codeSystem: "http://hl7.org/fhir/sid/icd-9-cm",
-        code: group.code,
-        display: group.display,
-        patient,
-        satusehatEncounterId: encounter.satusehat_encounter_id,
-        performedDateTime: group.performedDateTime,
-        performer: group.performer,
-        location,
-        reasonCode: group.reasonCode,
-        bodySite
-      });
-      const synced = await sendFhirResource("Procedure", payload);
-      const procedureId = synced?.id || group.satusehat_id;
-      if (procedureId) {
-        await db.update(odontogramProcedures).set({
-          satusehat_id: procedureId,
-          satusehat_sent_at: /* @__PURE__ */ new Date()
-        }).where(inArray(odontogramProcedures.id, group.rowIds));
-        results.push({ icd9cm_id: group.icd9cm_id, satusehat_id: procedureId });
-      }
-    } catch (err) {
-      console.error(`SATUSEHAT Procedure sync error (${group.code}):`, err);
     }
   }
   return results;
@@ -2577,7 +2723,9 @@ function buildServiceRequestPayload({
     encounter: {
       reference: `Encounter/${encounter.satusehat_encounter_id}`
     },
-    occurrenceDateTime: String(occurrenceDate).slice(0, 10),
+    occurrenceDateTime: formatSatusehatUtcTimestamp(
+      /^\d{4}-\d{2}-\d{2}$/.test(String(occurrenceDate).trim()) ? `${String(occurrenceDate).trim()}T00:00:00+07:00` : occurrenceDate
+    ),
     authoredOn: formatSatusehatUtcTimestamp(referral.created_at)
   };
   if (requester?.ihs_practitioner_id) {
@@ -2631,21 +2779,7 @@ async function syncEncounterReferralsToSatusehat(encounterId) {
   if (!patient?.ihs_number)
     return [];
   const [requester] = await db.select().from(users).where(eq(users.id, encounter.doctor_id)).limit(1);
-  let primaryDiagnosis = null;
-  const odontoList = await db.select({ id: encounterOdontograms.id }).from(encounterOdontograms).where(eq(encounterOdontograms.encounter_id, encounterId)).limit(1);
-  if (odontoList.length > 0) {
-    const teeth = await db.select({ id: odontogramTeeth.id }).from(odontogramTeeth).where(eq(odontogramTeeth.odontogram_id, odontoList[0].id));
-    const toothIds = teeth.map((t) => t.id);
-    if (toothIds.length > 0) {
-      const diagRows = await db.select({
-        code: terminologyMaster.code,
-        display: terminologyMaster.display
-      }).from(odontogramDiagnoses).leftJoin(terminologyMaster, eq(odontogramDiagnoses.icd10_id, terminologyMaster.id)).where(inArray(odontogramDiagnoses.tooth_id, toothIds)).orderBy(desc(odontogramDiagnoses.is_primary), asc(odontogramDiagnoses.created_at)).limit(1);
-      if (diagRows.length > 0 && diagRows[0].code && diagRows[0].display) {
-        primaryDiagnosis = diagRows[0];
-      }
-    }
-  }
+  const primaryDiagnosis = await getPrimaryDiagnosisForEncounter(encounterId);
   const rows = await db.select().from(encounterReferrals).where(eq(encounterReferrals.encounter_id, encounterId));
   const results = [];
   for (const row of rows) {
@@ -2702,5 +2836,6 @@ export {
   syncEncounterEducationToSatusehat as k,
   syncEncounterReferralsToSatusehat as l,
   searchKFA as m,
+  refreshSatusehatToken as r,
   syncPatientAllergiesToSatusehat as s
 };

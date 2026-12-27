@@ -6,7 +6,7 @@ import fs from "fs";
 import path from "path";
 import { a as emitPatientEvent } from "../../../../chunks/realtimeService.js";
 import { g as getOrCreateTerminology } from "../../../../chunks/terminology.js";
-import { b as ALLERGY_CATEGORIES } from "../../../../chunks/constants.js";
+import { c as ALLERGY_CATEGORIES } from "../../../../chunks/constants.js";
 import { v as validateNIK } from "../../../../chunks/validators.js";
 const VALID_ALLERGY_CATEGORIES = new Set(ALLERGY_CATEGORIES.map((c) => c.code));
 async function GET({ url }) {

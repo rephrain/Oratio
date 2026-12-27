@@ -42,116 +42,71 @@ declare module '$env/static/private' {
 	export const ORIGIN: string;
 	export const ENABLE_CRON: string;
 	export const TZ: string;
-	export const ALLUSERSPROFILE: string;
-<<<<<<< HEAD
-	export const ANDROID_SDK_HOME: string;
-	export const ANTIGRAVITY_CLI_ALIAS: string;
-=======
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
-	export const APPDATA: string;
-	export const CHROME_CRASHPAD_PIPE_NAME: string;
-	export const COLOR: string;
-	export const COLORTERM: string;
-	export const CommonProgramFiles: string;
-	export const CommonProgramW6432: string;
-	export const COMPUTERNAME: string;
-	export const ComSpec: string;
-	export const DriverData: string;
-<<<<<<< HEAD
-	export const EDITOR: string;
-	export const EFC_6816: string;
-	export const FPS_BROWSER_APP_PROFILE_STRING: string;
-	export const FPS_BROWSER_USER_PROFILE_STRING: string;
-	export const GIT_ASKPASS: string;
-	export const HOME: string;
-=======
-	export const EFC_17360_1262719628: string;
-	export const EFC_17360_1592913036: string;
-	export const EFC_17360_2283032206: string;
-	export const EFC_17360_3789132940: string;
-	export const EFC_17360_4126798990: string;
-	export const ELECTRON_NO_ASAR: string;
-	export const ELECTRON_RUN_AS_NODE: string;
-	export const FPS_BROWSER_APP_PROFILE_STRING: string;
-	export const FPS_BROWSER_USER_PROFILE_STRING: string;
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
-	export const HOMEDRIVE: string;
-	export const HOMEPATH: string;
-	export const INIT_CWD: string;
-	export const LANG: string;
-	export const LOCALAPPDATA: string;
-	export const LOGONSERVER: string;
-	export const NODE: string;
-	export const NODE_ENV: string;
-	export const NODE_EXE: string;
-	export const NPM_CLI_JS: string;
-	export const npm_command: string;
-	export const npm_config_cache: string;
-	export const npm_config_globalconfig: string;
-	export const npm_config_global_prefix: string;
-	export const npm_config_init_module: string;
-	export const npm_config_local_prefix: string;
-	export const npm_config_metrics_registry: string;
-	export const npm_config_node_gyp: string;
-	export const npm_config_noproxy: string;
-	export const npm_config_prefix: string;
-	export const npm_config_userconfig: string;
-	export const npm_config_user_agent: string;
-	export const npm_execpath: string;
-	export const npm_lifecycle_event: string;
-	export const npm_lifecycle_script: string;
-	export const npm_node_execpath: string;
-	export const npm_package_json: string;
-	export const npm_package_name: string;
-	export const npm_package_version: string;
-	export const NPM_PREFIX_NPM_CLI_JS: string;
-	export const NUMBER_OF_PROCESSORS: string;
-	export const OneDrive: string;
-	export const OneDriveCommercial: string;
-	export const OneDriveConsumer: string;
-	export const OPENSSL_CONF: string;
-	export const OS: string;
-	export const Path: string;
-	export const PATHEXT: string;
-	export const PROCESSOR_ARCHITECTURE: string;
-	export const PROCESSOR_IDENTIFIER: string;
-	export const PROCESSOR_LEVEL: string;
-	export const PROCESSOR_REVISION: string;
-	export const ProgramData: string;
-	export const ProgramFiles: string;
-	export const ProgramW6432: string;
-<<<<<<< HEAD
-	export const PROMPT: string;
-=======
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
-	export const PSModulePath: string;
-	export const PUBLIC: string;
-	export const SESSIONNAME: string;
-	export const SystemDrive: string;
-	export const SystemRoot: string;
-	export const TEMP: string;
-<<<<<<< HEAD
 	export const TERM_PROGRAM: string;
-	export const TERM_PROGRAM_VERSION: string;
-=======
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
-	export const TMP: string;
-	export const USERDOMAIN: string;
-	export const USERDOMAIN_ROAMINGPROFILE: string;
-	export const USERNAME: string;
-	export const USERPROFILE: string;
-	export const VBOX_HWVIRTEX_IGNORE_SVM_IN_USE: string;
-	export const VSCODE_GIT_ASKPASS_EXTRA_ARGS: string;
-	export const VSCODE_GIT_ASKPASS_MAIN: string;
-	export const VSCODE_GIT_ASKPASS_NODE: string;
-	export const VSCODE_GIT_IPC_HANDLE: string;
-	export const VSCODE_INJECTION: string;
+	export const NODE: string;
+	export const INIT_CWD: string;
+	export const TERM: string;
+	export const SHELL: string;
+	export const HOMEBREW_REPOSITORY: string;
+	export const TMPDIR: string;
+	export const npm_config_global_prefix: string;
 	export const VSCODE_PYTHON_AUTOACTIVATE_GUARD: string;
-	export const windir: string;
-<<<<<<< HEAD
-=======
-	export const ZES_ENABLE_SYSMAN: string;
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
+	export const TERM_PROGRAM_VERSION: string;
+	export const FPATH: string;
+	export const ZDOTDIR: string;
+	export const MallocNanoZone: string;
+	export const COLOR: string;
+	export const npm_config_noproxy: string;
+	export const npm_config_local_prefix: string;
+	export const COPILOT_DEBUG_NONCE: string;
+	export const USER: string;
+	export const COMMAND_MODE: string;
+	export const npm_config_globalconfig: string;
+	export const CLAUDE_CODE_SSE_PORT: string;
+	export const SSH_AUTH_SOCK: string;
+	export const VSCODE_PROFILE_INITIALIZED: string;
+	export const __CF_USER_TEXT_ENCODING: string;
+	export const npm_execpath: string;
+	export const PATH: string;
+	export const npm_package_json: string;
+	export const _: string;
+	export const LaunchInstanceID: string;
+	export const npm_config_userconfig: string;
+	export const npm_config_init_module: string;
+	export const USER_ZDOTDIR: string;
+	export const __CFBundleIdentifier: string;
+	export const npm_command: string;
+	export const PWD: string;
+	export const npm_lifecycle_event: string;
+	export const EDITOR: string;
+	export const npm_package_name: string;
+	export const LANG: string;
+	export const npm_config_npm_version: string;
+	export const VSCODE_GIT_ASKPASS_EXTRA_ARGS: string;
+	export const XPC_FLAGS: string;
+	export const npm_config_node_gyp: string;
+	export const npm_package_version: string;
+	export const XPC_SERVICE_NAME: string;
+	export const VSCODE_INJECTION: string;
+	export const SHLVL: string;
+	export const HOME: string;
+	export const VSCODE_GIT_ASKPASS_MAIN: string;
+	export const HOMEBREW_PREFIX: string;
+	export const npm_config_cache: string;
+	export const LOGNAME: string;
+	export const npm_lifecycle_script: string;
+	export const VSCODE_GIT_IPC_HANDLE: string;
+	export const npm_config_user_agent: string;
+	export const VSCODE_GIT_ASKPASS_NODE: string;
+	export const GIT_ASKPASS: string;
+	export const INFOPATH: string;
+	export const HOMEBREW_CELLAR: string;
+	export const OSLogRateLimit: string;
+	export const SECURITYSESSIONID: string;
+	export const npm_node_execpath: string;
+	export const npm_config_prefix: string;
+	export const COLORTERM: string;
+	export const NODE_ENV: string;
 }
 
 /**
@@ -197,116 +152,71 @@ declare module '$env/dynamic/private' {
 		ORIGIN: string;
 		ENABLE_CRON: string;
 		TZ: string;
-		ALLUSERSPROFILE: string;
-<<<<<<< HEAD
-		ANDROID_SDK_HOME: string;
-		ANTIGRAVITY_CLI_ALIAS: string;
-=======
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
-		APPDATA: string;
-		CHROME_CRASHPAD_PIPE_NAME: string;
-		COLOR: string;
-		COLORTERM: string;
-		CommonProgramFiles: string;
-		CommonProgramW6432: string;
-		COMPUTERNAME: string;
-		ComSpec: string;
-		DriverData: string;
-<<<<<<< HEAD
-		EDITOR: string;
-		EFC_6816: string;
-		FPS_BROWSER_APP_PROFILE_STRING: string;
-		FPS_BROWSER_USER_PROFILE_STRING: string;
-		GIT_ASKPASS: string;
-		HOME: string;
-=======
-		EFC_17360_1262719628: string;
-		EFC_17360_1592913036: string;
-		EFC_17360_2283032206: string;
-		EFC_17360_3789132940: string;
-		EFC_17360_4126798990: string;
-		ELECTRON_NO_ASAR: string;
-		ELECTRON_RUN_AS_NODE: string;
-		FPS_BROWSER_APP_PROFILE_STRING: string;
-		FPS_BROWSER_USER_PROFILE_STRING: string;
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
-		HOMEDRIVE: string;
-		HOMEPATH: string;
-		INIT_CWD: string;
-		LANG: string;
-		LOCALAPPDATA: string;
-		LOGONSERVER: string;
-		NODE: string;
-		NODE_ENV: string;
-		NODE_EXE: string;
-		NPM_CLI_JS: string;
-		npm_command: string;
-		npm_config_cache: string;
-		npm_config_globalconfig: string;
-		npm_config_global_prefix: string;
-		npm_config_init_module: string;
-		npm_config_local_prefix: string;
-		npm_config_metrics_registry: string;
-		npm_config_node_gyp: string;
-		npm_config_noproxy: string;
-		npm_config_prefix: string;
-		npm_config_userconfig: string;
-		npm_config_user_agent: string;
-		npm_execpath: string;
-		npm_lifecycle_event: string;
-		npm_lifecycle_script: string;
-		npm_node_execpath: string;
-		npm_package_json: string;
-		npm_package_name: string;
-		npm_package_version: string;
-		NPM_PREFIX_NPM_CLI_JS: string;
-		NUMBER_OF_PROCESSORS: string;
-		OneDrive: string;
-		OneDriveCommercial: string;
-		OneDriveConsumer: string;
-		OPENSSL_CONF: string;
-		OS: string;
-		Path: string;
-		PATHEXT: string;
-		PROCESSOR_ARCHITECTURE: string;
-		PROCESSOR_IDENTIFIER: string;
-		PROCESSOR_LEVEL: string;
-		PROCESSOR_REVISION: string;
-		ProgramData: string;
-		ProgramFiles: string;
-		ProgramW6432: string;
-<<<<<<< HEAD
-		PROMPT: string;
-=======
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
-		PSModulePath: string;
-		PUBLIC: string;
-		SESSIONNAME: string;
-		SystemDrive: string;
-		SystemRoot: string;
-		TEMP: string;
-<<<<<<< HEAD
 		TERM_PROGRAM: string;
-		TERM_PROGRAM_VERSION: string;
-=======
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
-		TMP: string;
-		USERDOMAIN: string;
-		USERDOMAIN_ROAMINGPROFILE: string;
-		USERNAME: string;
-		USERPROFILE: string;
-		VBOX_HWVIRTEX_IGNORE_SVM_IN_USE: string;
-		VSCODE_GIT_ASKPASS_EXTRA_ARGS: string;
-		VSCODE_GIT_ASKPASS_MAIN: string;
-		VSCODE_GIT_ASKPASS_NODE: string;
-		VSCODE_GIT_IPC_HANDLE: string;
-		VSCODE_INJECTION: string;
+		NODE: string;
+		INIT_CWD: string;
+		TERM: string;
+		SHELL: string;
+		HOMEBREW_REPOSITORY: string;
+		TMPDIR: string;
+		npm_config_global_prefix: string;
 		VSCODE_PYTHON_AUTOACTIVATE_GUARD: string;
-		windir: string;
-<<<<<<< HEAD
-=======
-		ZES_ENABLE_SYSMAN: string;
->>>>>>> a993ea6 (Finish SATUSEHAT Integration)
+		TERM_PROGRAM_VERSION: string;
+		FPATH: string;
+		ZDOTDIR: string;
+		MallocNanoZone: string;
+		COLOR: string;
+		npm_config_noproxy: string;
+		npm_config_local_prefix: string;
+		COPILOT_DEBUG_NONCE: string;
+		USER: string;
+		COMMAND_MODE: string;
+		npm_config_globalconfig: string;
+		CLAUDE_CODE_SSE_PORT: string;
+		SSH_AUTH_SOCK: string;
+		VSCODE_PROFILE_INITIALIZED: string;
+		__CF_USER_TEXT_ENCODING: string;
+		npm_execpath: string;
+		PATH: string;
+		npm_package_json: string;
+		_: string;
+		LaunchInstanceID: string;
+		npm_config_userconfig: string;
+		npm_config_init_module: string;
+		USER_ZDOTDIR: string;
+		__CFBundleIdentifier: string;
+		npm_command: string;
+		PWD: string;
+		npm_lifecycle_event: string;
+		EDITOR: string;
+		npm_package_name: string;
+		LANG: string;
+		npm_config_npm_version: string;
+		VSCODE_GIT_ASKPASS_EXTRA_ARGS: string;
+		XPC_FLAGS: string;
+		npm_config_node_gyp: string;
+		npm_package_version: string;
+		XPC_SERVICE_NAME: string;
+		VSCODE_INJECTION: string;
+		SHLVL: string;
+		HOME: string;
+		VSCODE_GIT_ASKPASS_MAIN: string;
+		HOMEBREW_PREFIX: string;
+		npm_config_cache: string;
+		LOGNAME: string;
+		npm_lifecycle_script: string;
+		VSCODE_GIT_IPC_HANDLE: string;
+		npm_config_user_agent: string;
+		VSCODE_GIT_ASKPASS_NODE: string;
+		GIT_ASKPASS: string;
+		INFOPATH: string;
+		HOMEBREW_CELLAR: string;
+		OSLogRateLimit: string;
+		SECURITYSESSIONID: string;
+		npm_node_execpath: string;
+		npm_config_prefix: string;
+		COLORTERM: string;
+		NODE_ENV: string;
 		[key: `PUBLIC_${string}`]: undefined;
 		[key: `${string}`]: string | undefined;
 	}

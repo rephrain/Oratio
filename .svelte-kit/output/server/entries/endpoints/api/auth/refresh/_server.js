@@ -18,8 +18,8 @@ async function POST({ request, cookies }) {
       httpOnly: true,
       sameSite: "lax",
       secure: isProd,
-      maxAge: 15 * 60
-      // 15 minutes
+      maxAge: 400 * 24 * 60 * 60
+      // 400 days (persistent)
     });
     if (newRefreshToken) {
       cookies.set("refresh_token", newRefreshToken, {
@@ -27,8 +27,8 @@ async function POST({ request, cookies }) {
         httpOnly: true,
         sameSite: "strict",
         secure: isProd,
-        maxAge: 7 * 24 * 60 * 60
-        // 7 days
+        maxAge: 400 * 24 * 60 * 60
+        // 400 days (persistent)
       });
     }
     return json({

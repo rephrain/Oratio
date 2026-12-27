@@ -1,7 +1,7 @@
 import { c as create_ssr_component, a as subscribe, g as each, e as escape, f as add_attribute, j as get_store_value, o as onDestroy, k as set_store_value } from "./ssr.js";
-import { t as toasts } from "./toast.js";
-import { d as derived, w as writable } from "./index2.js";
-import { i as isProfileModalOpen } from "./layout.js";
+import { w as writable, d as derived } from "./index2.js";
+import { a as isProfileModalOpen } from "./layout.js";
+const toasts = writable([]);
 const Toast = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let $toasts, $$unsubscribe_toasts;
   $$unsubscribe_toasts = subscribe(toasts, (value) => $toasts = value);

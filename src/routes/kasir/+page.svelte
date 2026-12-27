@@ -4,6 +4,7 @@
 	import DataTable from "$lib/components/Tables/DataTable.svelte";
 	import SearchableSelect from "$lib/components/Forms/SearchableSelect.svelte";
 	import RichSelect from "$lib/components/Forms/RichSelect.svelte";
+	import SatusehatBadge from "$lib/components/UI/SatusehatBadge.svelte";
 	import { createRealtimeList } from "$lib/stores/realtimeStore.js";
 	import { QUEUE_COLUMNS, STATUS_COLORS } from "$lib/utils/constants.js";
 	import {
@@ -467,8 +468,9 @@
 											)}
 										</span>
 									</div>
-									<h4 class="font-bold text-slate-900 mb-1">
-										{item.patient_name || "-"}
+									<h4 class="font-bold text-slate-900 mb-1 flex items-center justify-between gap-2">
+										<span class="truncate">{item.patient_name || "-"}</span>
+										<SatusehatBadge sendToSatusehat={item.encounter?.send_to_satusehat} satusehatEncounterId={item.encounter?.satusehat_encounter_id} />
 									</h4>
 									<p
 										class="text-xs text-slate-500 mb-4 flex items-center gap-1"
@@ -537,8 +539,9 @@
 											</span>
 										{/if}
 									</div>
-									<h4 class="font-bold text-slate-900 mb-1">
-										{item.patient_name || "-"}
+									<h4 class="font-bold text-slate-900 mb-1 flex items-center justify-between gap-2">
+										<span class="truncate">{item.patient_name || "-"}</span>
+										<SatusehatBadge sendToSatusehat={item.encounter?.send_to_satusehat} satusehatEncounterId={item.encounter?.satusehat_encounter_id} />
 									</h4>
 									<p
 										class="text-xs text-slate-500 mb-4 flex items-center gap-1"
@@ -579,8 +582,9 @@
 											Waiting Payment
 										</span>
 									</div>
-									<h4 class="font-bold text-slate-900 mb-1">
-										{item.patient_name || "-"}
+									<h4 class="font-bold text-slate-900 mb-1 flex items-center justify-between gap-2">
+										<span class="truncate">{item.patient_name || "-"}</span>
+										<SatusehatBadge sendToSatusehat={item.encounter?.send_to_satusehat} satusehatEncounterId={item.encounter?.satusehat_encounter_id} />
 									</h4>
 									<p
 										class="text-xs text-slate-500 mb-4 flex items-center gap-1"
@@ -619,8 +623,9 @@
 											>check_circle</span
 										>
 									</div>
-									<h4 class="font-bold text-slate-900 mb-1">
-										{item.patient_name || "-"}
+									<h4 class="font-bold text-slate-900 mb-1 flex items-center justify-between gap-2">
+										<span class="truncate">{item.patient_name || "-"}</span>
+										<SatusehatBadge sendToSatusehat={item.encounter?.send_to_satusehat} satusehatEncounterId={item.encounter?.satusehat_encounter_id} />
 									</h4>
 									<p class="text-[10px] text-slate-400">
 										Checkout at {formatTime(
@@ -828,10 +833,13 @@
 										#{row.encounter?.queue_number || "-"}
 									</td>
 									<td
-										class="px-6 py-4 font-medium max-w-[200px] truncate"
+										class="px-6 py-4 font-medium max-w-[240px]"
 										title={row.patient_name}
 									>
-										{row.patient_name || "-"}
+										<div class="flex items-center gap-2">
+											<span class="truncate">{row.patient_name || "-"}</span>
+											<SatusehatBadge sendToSatusehat={row.encounter?.send_to_satusehat} satusehatEncounterId={row.encounter?.satusehat_encounter_id} />
+										</div>
 									</td>
 									<td
 										class="px-6 py-4 text-slate-500 font-mono text-xs"

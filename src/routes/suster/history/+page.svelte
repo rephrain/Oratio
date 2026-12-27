@@ -9,6 +9,7 @@
 		getJakartaMonthString,
 	} from "$lib/utils/formatters.js";
 	import RichSelect from "$lib/components/Forms/RichSelect.svelte";
+	import SatusehatBadge from "$lib/components/UI/SatusehatBadge.svelte";
 	import { ENCOUNTER_STATUSES } from "$lib/utils/constants.js";
 
 	let encounters = [];
@@ -19,9 +20,16 @@
 
 	let tableStatusFilter = "";
 	let tableDoctorFilter = ""; // This will now store doctor_id
+	let satusehatFilter = ""; // '', 'yes', 'no'
 	let doctors = [];
 	let assignedDoctorIds = new Set();
 	let searchQuery = "";
+
+	const satusehatFilterOptions = [
+		{ value: "", label: "All" },
+		{ value: "yes", label: "Kirim ke SATUSEHAT" },
+		{ value: "no", label: "Tidak Dikirim" },
+	];
 
 	const filterTypeOptions = [
 		{ value: "all", label: "All Records" },
@@ -61,6 +69,12 @@
 	let itemsPerPage = 10;
 
 	$: filteredTableEncounters = encounters.filter((e) => {
+		if (satusehatFilter === "yes" && !e.encounter?.send_to_satusehat) {
+			return false;
+		}
+		if (satusehatFilter === "no" && e.encounter?.send_to_satusehat) {
+			return false;
+		}
 		if (searchQuery) {
 			const query = searchQuery.toLowerCase();
 			if (
@@ -349,6 +363,20 @@
 				</div>
 			</div>
 
+			<div class="flex items-center gap-2">
+				<label
+					class="text-xs font-bold text-slate-500 uppercase tracking-wider"
+					>SATUSEHAT:</label
+				>
+				<div class="w-48">
+					<RichSelect
+						options={satusehatFilterOptions}
+						bind:value={satusehatFilter}
+						placeholder="Filter SATUSEHAT"
+					/>
+				</div>
+			</div>
+
 			<div class="ml-auto">
 				<button
 					class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-primary bg-primary/10 hover:bg-primary/20 rounded-md transition-colors disabled:opacity-50"
@@ -531,7 +559,10 @@
 									<td
 										class="px-6 py-4 font-bold text-slate-900 font-mono text-xs"
 									>
-										{row.encounter?.id}
+										<div class="flex items-center gap-2">
+											<span>{row.encounter?.id}</span>
+											<SatusehatBadge sendToSatusehat={row.encounter?.send_to_satusehat} satusehatEncounterId={row.encounter?.satusehat_encounter_id} />
+										</div>
 									</td>
 									<td
 										class="px-6 py-4 font-medium max-w-[200px] truncate"

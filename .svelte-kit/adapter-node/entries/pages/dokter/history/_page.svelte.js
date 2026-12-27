@@ -15,8 +15,17 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let filterType = "date";
   let tableStatusFilter = "";
   let tableDoctorFilter = "";
+  let satusehatFilter = "";
   let doctors = [];
   let searchQuery = "";
+  const satusehatFilterOptions = [
+    { value: "", label: "All" },
+    {
+      value: "yes",
+      label: "Kirim ke SATUSEHAT"
+    },
+    { value: "no", label: "Tidak Dikirim" }
+  ];
   const filterTypeOptions = [
     { value: "all", label: "All Records" },
     { value: "date", label: "Daily View" },
@@ -49,6 +58,12 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
       }))
     ];
     filteredTableEncounters = encounters.filter((e) => {
+      if (satusehatFilter === "yes" && !e.encounter?.send_to_satusehat) {
+        return false;
+      }
+      if (satusehatFilter === "no" && e.encounter?.send_to_satusehat) {
+        return false;
+      }
       return true;
     });
     {
@@ -99,6 +114,20 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
       {
         value: ($$value) => {
           tableStatusFilter = $$value;
+          $$settled = false;
+        }
+      },
+      {}
+    )}</div></div> <div class="flex items-center gap-2"><label class="text-xs font-bold text-slate-500 uppercase tracking-wider" data-svelte-h="svelte-4wx8bb">SATUSEHAT:</label> <div class="w-48">${validate_component(RichSelect, "RichSelect").$$render(
+      $$result,
+      {
+        options: satusehatFilterOptions,
+        placeholder: "Filter SATUSEHAT",
+        value: satusehatFilter
+      },
+      {
+        value: ($$value) => {
+          satusehatFilter = $$value;
           $$settled = false;
         }
       },

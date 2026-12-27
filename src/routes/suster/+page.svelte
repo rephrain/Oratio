@@ -3,6 +3,7 @@
 	import { goto } from "$app/navigation";
 	import DataTable from "$lib/components/Tables/DataTable.svelte";
 	import RichSelect from "$lib/components/Forms/RichSelect.svelte";
+	import SatusehatBadge from "$lib/components/UI/SatusehatBadge.svelte";
 	import { createRealtimeList } from "$lib/stores/realtimeStore.js";
 	import { STATUS_COLORS, DAYS_OF_WEEK } from "$lib/utils/constants.js";
 	import {
@@ -909,12 +910,13 @@
 
 								<div class="mb-6">
 									<div
-										class="text-xs text-slate-400 font-bold mb-1"
+										class="text-xs text-slate-400 font-bold mb-1 flex items-center gap-2 flex-wrap"
 									>
-										{String(row.encounter?.id).padStart(
+										<span>{String(row.encounter?.id).padStart(
 											5,
 											"0",
-										)}
+										)}</span>
+										<SatusehatBadge sendToSatusehat={row.encounter?.send_to_satusehat} satusehatEncounterId={row.encounter?.satusehat_encounter_id} />
 									</div>
 									<h4
 										class="text-xl font-bold text-slate-900 mb-2"
@@ -1241,6 +1243,11 @@
 							ID Tindakan: {selectedEncounterData.encounter?.id ||
 								"-"}
 						</p>
+						{#if selectedEncounterData.encounter?.send_to_satusehat}
+							<div class="mt-2 flex justify-center">
+								<SatusehatBadge sendToSatusehat={selectedEncounterData.encounter?.send_to_satusehat} satusehatEncounterId={selectedEncounterData.encounter?.satusehat_encounter_id} />
+							</div>
+						{/if}
 						<div class="mt-4 w-full flex justify-center gap-2">
 							<a
 								href={`/api/patients/${selectedEncounterData.encounter?.patient_id || selectedEncounterData.patient?.id}/pdf`}

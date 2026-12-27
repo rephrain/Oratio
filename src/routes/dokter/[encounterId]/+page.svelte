@@ -11,6 +11,7 @@
 	import RichSelect from "$lib/components/Forms/RichSelect.svelte";
 	import { createRealtimeDetail } from "$lib/stores/realtimeStore.js";
 	import Modal from "$lib/components/UI/Modal.svelte";
+	import SatusehatBadge from "$lib/components/UI/SatusehatBadge.svelte";
 	import FileUpload from "$lib/components/UI/FileUpload.svelte";
 	import OdontogramChart from "$lib/components/Odontogram/OdontogramChart.svelte";
 	import ToothDetailPanel from "$lib/components/Odontogram/ToothDetailPanel.svelte";
@@ -1501,7 +1502,7 @@
 								</h4>
 								<div class="space-y-3">
 									<div
-										class="flex justify-between items-center group"
+										class="flex justify-between items-center"
 									>
 										<span class="text-[11px] text-slate-500"
 											>Patient ID</span
@@ -1511,6 +1512,12 @@
 												"-"}</span
 										>
 									</div>
+									{#if encounter.encounter?.send_to_satusehat}
+										<div class="flex justify-between items-center">
+											<span class="text-[11px] text-slate-500">SATUSEHAT</span>
+											<SatusehatBadge sendToSatusehat={encounter.encounter?.send_to_satusehat} satusehatEncounterId={encounter.encounter?.satusehat_encounter_id} />
+										</div>
+									{/if}
 									<div
 										class="flex justify-between items-center"
 									>
@@ -1887,7 +1894,8 @@
 							>SOAP-WHO</button
 						>
 					</div>
-					<div class="flex gap-3">
+					<div class="flex items-center gap-3 flex-wrap">
+						<SatusehatBadge sendToSatusehat={encounter?.encounter?.send_to_satusehat} satusehatEncounterId={encounter?.encounter?.satusehat_encounter_id} />
 						<button
 							class="px-5 py-2 border border-slate-200 rounded-xl text-sm font-semibold hover:bg-slate-50 transition-colors"
 							disabled={saving}

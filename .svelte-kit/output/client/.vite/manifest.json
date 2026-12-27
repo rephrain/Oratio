@@ -30,7 +30,7 @@
       ".svelte-kit/generated/client-optimized/nodes/26.js",
       ".svelte-kit/generated/client-optimized/nodes/27.js"
     ],
-    "file": "_app/immutable/entry/app.736656aa.js",
+    "file": "_app/immutable/entry/app.c342e204.js",
     "imports": [
       "_preload-helper.a4192956.js",
       "_scheduler.83f0f82b.js",
@@ -601,11 +601,11 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/0.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/1.js": {
-    "file": "_app/immutable/nodes/1.e69318a6.js",
+    "file": "_app/immutable/nodes/1.463a1f33.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
-      "_stores.6efa438e.js"
+      "_stores.085e298a.js"
     ],
     "isDynamicEntry": true,
     "isEntry": true,
@@ -615,17 +615,18 @@
     "css": [
       "_app/immutable/assets/FileUpload.90910384.css"
     ],
-    "file": "_app/immutable/nodes/10.fcb6b292.js",
+    "file": "_app/immutable/nodes/10.6be12c2a.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_each.cb64a28a.js",
-      "_stores.6efa438e.js",
-      "_navigation.c58b5adc.js",
+      "_stores.085e298a.js",
+      "_navigation.272357c9.js",
       "_layout.3a0392c3.js",
       "_SearchableSelect.44d906e5.js",
       "_RichSelect.1cc3a00d.js",
       "_realtimeStore.e270bacf.js",
+      "_SatusehatBadge.4942e695.js",
       "_ToothDetailPanel.b54591fe.js",
       "_constants.98ce1473.js",
       "_formatters.20efef7b.js",
@@ -662,7 +663,7 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/11.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/12.js": {
-    "file": "_app/immutable/nodes/12.dee47c62.js",
+    "file": "_app/immutable/nodes/12.6c405f85.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
@@ -670,6 +671,7 @@
       "_each.cb64a28a.js",
       "_formatters.20efef7b.js",
       "_RichSelect.1cc3a00d.js",
+      "_SatusehatBadge.4942e695.js",
       "_constants.98ce1473.js"
     ],
     "isDynamicEntry": true,
@@ -677,11 +679,11 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/12.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/13.js": {
-    "file": "_app/immutable/nodes/13.ebfd9407.js",
+    "file": "_app/immutable/nodes/13.61b5f875.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
-      "_stores.6efa438e.js",
+      "_stores.085e298a.js",
       "_DataTable.37c53414.js",
       "_formatters.20efef7b.js",
       "_constants.98ce1473.js"
@@ -694,13 +696,14 @@
     "css": [
       "_app/immutable/assets/DataTable.70755a72.css"
     ],
-    "file": "_app/immutable/nodes/14.85e822e7.js",
+    "file": "_app/immutable/nodes/14.ac1c8270.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_each.cb64a28a.js",
-      "_navigation.c58b5adc.js",
+      "_navigation.272357c9.js",
       "_RichSelect.1cc3a00d.js",
+      "_SatusehatBadge.4942e695.js",
       "_realtimeStore.e270bacf.js",
       "_constants.98ce1473.js",
       "_formatters.20efef7b.js"
@@ -717,14 +720,14 @@
     "css": [
       "_app/immutable/assets/15.38030aa0.css"
     ],
-    "file": "_app/immutable/nodes/15.2d90ac2a.js",
+    "file": "_app/immutable/nodes/15.3067c1d2.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_globals.7f7f1b26.js",
       "_each.cb64a28a.js",
-      "_navigation.c58b5adc.js",
-      "_stores.6efa438e.js",
+      "_navigation.272357c9.js",
+      "_stores.085e298a.js",
       "_SearchableSelect.44d906e5.js",
       "_RichSelect.1cc3a00d.js",
       "_constants.98ce1473.js",
@@ -736,12 +739,12 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/15.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/16.js": {
-    "file": "_app/immutable/nodes/16.b795836f.js",
+    "file": "_app/immutable/nodes/16.fab8f09e.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_each.cb64a28a.js",
-      "_navigation.c58b5adc.js",
+      "_navigation.272357c9.js",
       "_SearchableSelect.44d906e5.js",
       "_RichSelect.1cc3a00d.js",
       "_toast.c9b980c2.js",
@@ -759,13 +762,13 @@
     "css": [
       "_app/immutable/assets/15.38030aa0.css"
     ],
-    "file": "_app/immutable/nodes/17.c5e9b6b2.js",
+    "file": "_app/immutable/nodes/17.bf8fd3c0.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_globals.7f7f1b26.js",
       "_each.cb64a28a.js",
-      "_navigation.c58b5adc.js",
+      "_navigation.272357c9.js",
       "_SearchableSelect.44d906e5.js",
       "_RichSelect.1cc3a00d.js",
       "_constants.98ce1473.js",
@@ -777,7 +780,7 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/17.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/18.js": {
-    "file": "_app/immutable/nodes/18.0ba3921c.js",
+    "file": "_app/immutable/nodes/18.7511d083.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
@@ -785,20 +788,20 @@
       "_SearchableSelect.44d906e5.js",
       "_toast.c9b980c2.js",
       "_formatters.20efef7b.js",
-      "_navigation.c58b5adc.js"
+      "_navigation.272357c9.js"
     ],
     "isDynamicEntry": true,
     "isEntry": true,
     "src": ".svelte-kit/generated/client-optimized/nodes/18.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/19.js": {
-    "file": "_app/immutable/nodes/19.e745d432.js",
+    "file": "_app/immutable/nodes/19.96a9ec40.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_each.cb64a28a.js",
-      "_navigation.c58b5adc.js",
-      "_stores.6efa438e.js",
+      "_navigation.272357c9.js",
+      "_stores.085e298a.js",
       "_constants.98ce1473.js",
       "_formatters.20efef7b.js",
       "_toast.c9b980c2.js",
@@ -817,12 +820,12 @@
     "css": [
       "_app/immutable/assets/2.5c5ced20.css"
     ],
-    "file": "_app/immutable/nodes/2.967ed323.js",
+    "file": "_app/immutable/nodes/2.b6226acb.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_ChatPanel.c5c4bd05.js",
-      "_stores.6efa438e.js",
+      "_stores.085e298a.js",
       "_constants.98ce1473.js",
       "_layout.3a0392c3.js",
       "_ConnectionStatus.c8eeb089.js",
@@ -833,12 +836,12 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/2.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/20.js": {
-    "file": "_app/immutable/nodes/20.8384f9ed.js",
+    "file": "_app/immutable/nodes/20.35b4b2fe.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_each.cb64a28a.js",
-      "_paths.9416daec.js",
+      "_paths.a68a2499.js",
       "_RichSelect.1cc3a00d.js",
       "_formatters.20efef7b.js",
       "_constants.98ce1473.js"
@@ -855,11 +858,11 @@
     "css": [
       "_app/immutable/assets/21.a530ebe6.css"
     ],
-    "file": "_app/immutable/nodes/21.ea5eadd6.js",
+    "file": "_app/immutable/nodes/21.61c49318.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
-      "_navigation.c58b5adc.js"
+      "_navigation.272357c9.js"
     ],
     "isDynamicEntry": true,
     "isEntry": true,
@@ -869,13 +872,15 @@
     "css": [
       "_app/immutable/assets/DataTable.70755a72.css"
     ],
-    "file": "_app/immutable/nodes/22.44f64f70.js",
+    "file": "_app/immutable/nodes/22.fe515a48.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
+      "_globals.7f7f1b26.js",
       "_each.cb64a28a.js",
-      "_navigation.c58b5adc.js",
+      "_navigation.272357c9.js",
       "_RichSelect.1cc3a00d.js",
+      "_SatusehatBadge.4942e695.js",
       "_realtimeStore.e270bacf.js",
       "_constants.98ce1473.js",
       "_formatters.20efef7b.js"
@@ -888,17 +893,18 @@
     "css": [
       "_app/immutable/assets/FileUpload.90910384.css"
     ],
-    "file": "_app/immutable/nodes/23.6b26053b.js",
+    "file": "_app/immutable/nodes/23.baf84d7c.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_each.cb64a28a.js",
-      "_stores.6efa438e.js",
-      "_navigation.c58b5adc.js",
+      "_stores.085e298a.js",
+      "_navigation.272357c9.js",
       "_layout.3a0392c3.js",
       "_SearchableSelect.44d906e5.js",
       "_RichSelect.1cc3a00d.js",
       "_realtimeStore.e270bacf.js",
+      "_SatusehatBadge.4942e695.js",
       "_ToothDetailPanel.b54591fe.js",
       "_constants.98ce1473.js",
       "_formatters.20efef7b.js",
@@ -916,14 +922,14 @@
     "css": [
       "_app/immutable/assets/15.38030aa0.css"
     ],
-    "file": "_app/immutable/nodes/24.caefeb0f.js",
+    "file": "_app/immutable/nodes/24.318c5778.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_globals.7f7f1b26.js",
       "_each.cb64a28a.js",
-      "_navigation.c58b5adc.js",
-      "_stores.6efa438e.js",
+      "_navigation.272357c9.js",
+      "_stores.085e298a.js",
       "_SearchableSelect.44d906e5.js",
       "_RichSelect.1cc3a00d.js",
       "_constants.98ce1473.js",
@@ -935,7 +941,7 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/24.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/25.js": {
-    "file": "_app/immutable/nodes/25.396360bb.js",
+    "file": "_app/immutable/nodes/25.bf10bacd.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
@@ -943,6 +949,7 @@
       "_each.cb64a28a.js",
       "_formatters.20efef7b.js",
       "_RichSelect.1cc3a00d.js",
+      "_SatusehatBadge.4942e695.js",
       "_constants.98ce1473.js"
     ],
     "isDynamicEntry": true,
@@ -950,11 +957,11 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/25.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/26.js": {
-    "file": "_app/immutable/nodes/26.ebfd9407.js",
+    "file": "_app/immutable/nodes/26.61b5f875.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
-      "_stores.6efa438e.js",
+      "_stores.085e298a.js",
       "_DataTable.37c53414.js",
       "_formatters.20efef7b.js",
       "_constants.98ce1473.js"
@@ -964,7 +971,7 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/26.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/27.js": {
-    "file": "_app/immutable/nodes/27.b7507a48.js",
+    "file": "_app/immutable/nodes/27.72f36326.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
@@ -972,18 +979,18 @@
       "_SearchableSelect.44d906e5.js",
       "_toast.c9b980c2.js",
       "_formatters.20efef7b.js",
-      "_navigation.c58b5adc.js"
+      "_navigation.272357c9.js"
     ],
     "isDynamicEntry": true,
     "isEntry": true,
     "src": ".svelte-kit/generated/client-optimized/nodes/27.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/3.js": {
-    "file": "_app/immutable/nodes/3.ba162e0d.js",
+    "file": "_app/immutable/nodes/3.b6fcacc9.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
-      "_AppShell.08cf1e76.js",
+      "_AppShell.36cbf2c8.js",
       "_ChatPanel.c5c4bd05.js"
     ],
     "isDynamicEntry": true,
@@ -998,13 +1005,13 @@
     "css": [
       "_app/immutable/assets/4.250f402a.css"
     ],
-    "file": "_app/immutable/nodes/4.79d55e35.js",
+    "file": "_app/immutable/nodes/4.33083c7e.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_ChatPanel.c5c4bd05.js",
-      "_Sidebar.9a304f8f.js",
-      "_stores.6efa438e.js",
+      "_Sidebar.d126d1f2.js",
+      "_stores.085e298a.js",
       "_layout.3a0392c3.js"
     ],
     "isDynamicEntry": true,
@@ -1012,11 +1019,11 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/4.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/5.js": {
-    "file": "_app/immutable/nodes/5.18748870.js",
+    "file": "_app/immutable/nodes/5.f314479d.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
-      "_AppShell.08cf1e76.js",
+      "_AppShell.36cbf2c8.js",
       "_ChatPanel.c5c4bd05.js"
     ],
     "isDynamicEntry": true,
@@ -1038,13 +1045,13 @@
     "src": ".svelte-kit/generated/client-optimized/nodes/6.js"
   },
   ".svelte-kit/generated/client-optimized/nodes/7.js": {
-    "file": "_app/immutable/nodes/7.d834281c.js",
+    "file": "_app/immutable/nodes/7.f85ddd5a.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_globals.7f7f1b26.js",
       "_each.cb64a28a.js",
-      "_stores.6efa438e.js",
+      "_stores.085e298a.js",
       "_FileUpload.7d1d9f87.js",
       "_constants.98ce1473.js",
       "_toast.c9b980c2.js",
@@ -1072,12 +1079,13 @@
     "css": [
       "_app/immutable/assets/DataTable.70755a72.css"
     ],
-    "file": "_app/immutable/nodes/9.c2943268.js",
+    "file": "_app/immutable/nodes/9.a14b97b2.js",
     "imports": [
       "_scheduler.83f0f82b.js",
-      "_each.cb64a28a.js",
       "_index.11c5d023.js",
-      "_navigation.c58b5adc.js",
+      "_each.cb64a28a.js",
+      "_navigation.272357c9.js",
+      "_SatusehatBadge.4942e695.js",
       "_realtimeStore.e270bacf.js",
       "_constants.98ce1473.js",
       "_formatters.20efef7b.js"
@@ -1114,20 +1122,20 @@
     "file": "_app/immutable/assets/ToothDetailPanel.7d176101.css",
     "src": "ToothDetailPanel.css"
   },
-  "_AppShell.08cf1e76.js": {
+  "_AppShell.36cbf2c8.js": {
     "css": [
       "_app/immutable/assets/AppShell.04069988.css"
     ],
-    "file": "_app/immutable/chunks/AppShell.08cf1e76.js",
+    "file": "_app/immutable/chunks/AppShell.36cbf2c8.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
-      "_Sidebar.9a304f8f.js",
+      "_Sidebar.d126d1f2.js",
       "_layout.3a0392c3.js",
       "_ChatPanel.c5c4bd05.js",
       "_ConnectionStatus.c8eeb089.js",
       "_realtimeConnection.16dbba2d.js",
-      "_stores.6efa438e.js"
+      "_stores.085e298a.js"
     ]
   },
   "_ChatPanel.c5c4bd05.js": {
@@ -1188,6 +1196,13 @@
       "_each.cb64a28a.js"
     ]
   },
+  "_SatusehatBadge.4942e695.js": {
+    "file": "_app/immutable/chunks/SatusehatBadge.4942e695.js",
+    "imports": [
+      "_scheduler.83f0f82b.js",
+      "_index.11c5d023.js"
+    ]
+  },
   "_SearchableSelect.44d906e5.js": {
     "file": "_app/immutable/chunks/SearchableSelect.44d906e5.js",
     "imports": [
@@ -1196,13 +1211,13 @@
       "_index.11c5d023.js"
     ]
   },
-  "_Sidebar.9a304f8f.js": {
-    "file": "_app/immutable/chunks/Sidebar.9a304f8f.js",
+  "_Sidebar.d126d1f2.js": {
+    "file": "_app/immutable/chunks/Sidebar.d126d1f2.js",
     "imports": [
       "_scheduler.83f0f82b.js",
       "_index.11c5d023.js",
       "_each.cb64a28a.js",
-      "_stores.6efa438e.js",
+      "_stores.085e298a.js",
       "_ChatPanel.c5c4bd05.js",
       "_layout.3a0392c3.js",
       "_formatters.20efef7b.js"
@@ -1262,17 +1277,17 @@
       "_index.bc25389e.js"
     ]
   },
-  "_navigation.c58b5adc.js": {
-    "file": "_app/immutable/chunks/navigation.c58b5adc.js",
+  "_navigation.272357c9.js": {
+    "file": "_app/immutable/chunks/navigation.272357c9.js",
     "imports": [
-      "_singletons.9975d634.js"
+      "_singletons.59896189.js"
     ]
   },
   "_papaparse.min.6ca149d6.js": {
     "file": "_app/immutable/chunks/papaparse.min.6ca149d6.js"
   },
-  "_paths.9416daec.js": {
-    "file": "_app/immutable/chunks/paths.9416daec.js"
+  "_paths.a68a2499.js": {
+    "file": "_app/immutable/chunks/paths.a68a2499.js"
   },
   "_preload-helper.a4192956.js": {
     "file": "_app/immutable/chunks/preload-helper.a4192956.js"
@@ -1294,17 +1309,17 @@
   "_scheduler.83f0f82b.js": {
     "file": "_app/immutable/chunks/scheduler.83f0f82b.js"
   },
-  "_singletons.9975d634.js": {
-    "file": "_app/immutable/chunks/singletons.9975d634.js",
+  "_singletons.59896189.js": {
+    "file": "_app/immutable/chunks/singletons.59896189.js",
     "imports": [
       "_index.bc25389e.js",
-      "_paths.9416daec.js"
+      "_paths.a68a2499.js"
     ]
   },
-  "_stores.6efa438e.js": {
-    "file": "_app/immutable/chunks/stores.6efa438e.js",
+  "_stores.085e298a.js": {
+    "file": "_app/immutable/chunks/stores.085e298a.js",
     "imports": [
-      "_singletons.9975d634.js"
+      "_singletons.59896189.js"
     ]
   },
   "_toast.c9b980c2.js": {
@@ -1314,11 +1329,11 @@
     ]
   },
   "node_modules/@sveltejs/kit/src/runtime/client/start.js": {
-    "file": "_app/immutable/entry/start.b9406175.js",
+    "file": "_app/immutable/entry/start.5893eccf.js",
     "imports": [
       "_scheduler.83f0f82b.js",
-      "_singletons.9975d634.js",
-      "_paths.9416daec.js"
+      "_singletons.59896189.js",
+      "_paths.a68a2499.js"
     ],
     "isEntry": true,
     "src": "node_modules/@sveltejs/kit/src/runtime/client/start.js"

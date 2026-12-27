@@ -9,6 +9,13 @@
 	let patient = null;
 	let encounters = [];
 	let loading = true;
+	let satusehatFilter = ""; // '', 'yes', 'no'
+
+	$: filteredEncounters = encounters.filter((e) => {
+		if (satusehatFilter === "yes") return !!e.encounter?.send_to_satusehat;
+		if (satusehatFilter === "no") return !e.encounter?.send_to_satusehat;
+		return true;
+	});
 
 	async function loadPatient() {
 		try {
@@ -51,6 +58,16 @@
 			key: "doctor",
 			label: "Dokter",
 			format: (_, r) => r.doctor_name || "-",
+		},
+		{
+			key: "satusehat",
+			label: "SATUSEHAT",
+			format: (_, r) =>
+				r.encounter?.send_to_satusehat
+					? r.encounter?.satusehat_encounter_id
+						? "✓ Kirim (Terkirim)"
+						: "✓ Kirim SATUSEHAT"
+					: "-",
 		},
 	];
 
@@ -142,11 +159,21 @@
 		</div>
 
 		<div class="card">
-			<h3 class="card-title mb-4">📊 Riwayat Encounter</h3>
+			<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+				<h3 class="card-title m-0">📊 Riwayat Encounter</h3>
+				<select
+					bind:value={satusehatFilter}
+					class="text-sm py-1.5 px-3 border border-slate-200 rounded-md bg-white focus:ring-primary focus:border-primary outline-none"
+				>
+					<option value="">Semua SATUSEHAT</option>
+					<option value="yes">Kirim ke SATUSEHAT</option>
+					<option value="no">Tidak Dikirim</option>
+				</select>
+			</div>
 			<DataTable
-				data={encounters}
+				data={filteredEncounters}
 				columns={encColumns}
-				total={encounters.length}
+				total={filteredEncounters.length}
 				limit={100}
 				searchable={false}
 			/>

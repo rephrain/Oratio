@@ -76,7 +76,7 @@ async function getBrowser() {
     let b;
     try {
         b = await puppeteer.launch({
-            headless: "new",
+            headless: "shell",
             timeout: 90000,
             protocolTimeout: 60000,
             userDataDir: profileDir,

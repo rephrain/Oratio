@@ -18,7 +18,7 @@ RUN npm run build
 FROM node:20-alpine
 
 RUN apk add --no-cache \
-    chromium \
+    chromium-headless-shell \
     nss \
     freetype \
     harfbuzz \
@@ -30,7 +30,7 @@ RUN apk add --no-cache \
 
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-headless-shell
 ENV TZ=Asia/Jakarta
 
 WORKDIR /app

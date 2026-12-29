@@ -9,11 +9,11 @@
 	export let limit = 20;
 	export let searchable = true;
 	export let searchPlaceholder = 'Search...';
+	export let searchTerm = '';
+	export let sortKey = '';
+	export let sortDir = 'asc';
 
 	const dispatch = createEventDispatcher();
-	let searchTerm = '';
-	let sortKey = '';
-	let sortDir = 'asc';
 
 	$: totalPages = Math.ceil(total / limit) || 1;
 

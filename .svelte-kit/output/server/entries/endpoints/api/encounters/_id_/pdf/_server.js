@@ -1,5 +1,5 @@
 import { j as json } from "../../../../../../chunks/index.js";
-import { d as db, e as encounters, p as patients, u as users, v as encounterPrescriptions, t as terminologyMaster, w as encounterReferrals, y as encounterItems, x as items, j as encounterOdontograms, o as odontogramTeeth, k as odontogramSurfaces, l as odontogramRestorations, m as odontogramRestorationSurfaces, q as odontogramDiagnoses, r as odontogramProcedures } from "../../../../../../chunks/index3.js";
+import { d as db, e as encounters, p as patients, u as users, w as encounterPrescriptions, t as terminologyMaster, x as encounterReferrals, z as encounterItems, y as items, k as encounterOdontograms, o as odontogramTeeth, l as odontogramSurfaces, m as odontogramRestorations, q as odontogramRestorationSurfaces, r as odontogramDiagnoses, v as odontogramProcedures } from "../../../../../../chunks/index3.js";
 import { alias } from "drizzle-orm/pg-core";
 import { eq } from "drizzle-orm";
 import { g as generateSoapWhoFormPdf, a as generateSoapFormPdf } from "../../../../../../chunks/pdfGenerator.js";

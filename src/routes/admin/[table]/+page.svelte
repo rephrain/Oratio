@@ -86,6 +86,9 @@
 	let total = 0;
 	let currentPage = 1;
 	let searchTerm = "";
+	let sortKey = "";
+	let sortDir = "asc";
+	let searchDebounceTimer;
 	let loading = true;
 	let columns = [];
 
@@ -184,6 +187,10 @@
 			});
 			if (searchTerm.trim()) {
 				params.set("q", searchTerm.trim());
+			}
+			if (sortKey) {
+				params.set("sort", sortKey);
+				params.set("dir", sortDir);
 			}
 
 			const res = await fetch(
@@ -286,6 +293,16 @@
 
 	function handleSearch(event) {
 		searchTerm = event.detail.term || "";
+		currentPage = 1;
+		clearTimeout(searchDebounceTimer);
+		searchDebounceTimer = setTimeout(() => {
+			loadData();
+		}, 250);
+	}
+
+	function handleSort(event) {
+		sortKey = event.detail.key || "";
+		sortDir = event.detail.dir || "asc";
 		currentPage = 1;
 		loadData();
 	}
@@ -765,6 +782,8 @@
 	$: if (browser && tableName) {
 		currentPage = 1;
 		searchTerm = "";
+		sortKey = "";
+		sortDir = "asc";
 		fkLookups = {};
 		loadData();
 	}
@@ -779,6 +798,7 @@
 
 	onDestroy(() => {
 		if (refreshInterval) clearInterval(refreshInterval);
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
 	});
 </script>
 
@@ -853,11 +873,15 @@
 		page={currentPage}
 		limit={20}
 		{loading}
+		bind:searchTerm
+		bind:sortKey
+		bind:sortDir
 		on:page={(e) => {
 			currentPage = e.detail.page;
 			loadData();
 		}}
 		on:search={handleSearch}
+		on:sort={handleSort}
 		on:rowclick={(e) => openEdit(e.detail.row)}
 	>
 		<tr slot="row-extra" let:row>

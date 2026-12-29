@@ -1,7 +1,22 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db/index.js';
 import { sql, eq, and } from 'drizzle-orm';
-import { users, encounters, patients, shifts } from '$lib/server/db/schema.js';
+import { users, encounters, patients, shifts, payments } from '$lib/server/db/schema.js';
+
+function calcTrendPct(current, previous) {
+	const curr = Number(current || 0);
+	const prev = Number(previous || 0);
+	if (prev === 0) return curr > 0 ? 100 : 0;
+	return Math.round(((curr - prev) / prev) * 100);
+}
+
+async function getTableTrend(table) {
+	const [row] = await db.select({
+		current: sql`COUNT(*) FILTER (WHERE ${table.created_at} >= NOW() - INTERVAL '30 days')::int`,
+		previous: sql`COUNT(*) FILTER (WHERE ${table.created_at} >= NOW() - INTERVAL '60 days' AND ${table.created_at} < NOW() - INTERVAL '30 days')::int`
+	}).from(table);
+	return calcTrendPct(row?.current, row?.previous);
+}
 
 export async function GET({ locals }) {
 	if (!locals.user) {
@@ -74,9 +89,22 @@ export async function GET({ locals }) {
 			code: shift.user_code
 		}));
 
+		const [usersTrend, encountersTrend, patientsTrend, paymentsTrend] = await Promise.all([
+			getTableTrend(users),
+			getTableTrend(encounters),
+			getTableTrend(patients),
+			getTableTrend(payments)
+		]);
+
 		return json({
 			recentActivity: formattedActivity,
-			onShiftNow
+			onShiftNow,
+			trends: {
+				users: usersTrend,
+				encounters: encountersTrend,
+				patients: patientsTrend,
+				payments: paymentsTrend
+			}
 		});
 
 	} catch (err) {

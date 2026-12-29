@@ -68,6 +68,18 @@
 			--tw-bg-dark: #0f172a;
 		}
 	</style>
+	<script>
+		(function () {
+			try {
+				var saved = localStorage.getItem('oratio-theme');
+				var isDark = saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+				if (isDark) {
+					document.documentElement.classList.add('dark');
+					document.documentElement.style.colorScheme = 'dark';
+				}
+			} catch (e) {}
+		})();
+	</script>
 	<title>Oratio Clinic</title>
 	%sveltekit.head%
 </head>

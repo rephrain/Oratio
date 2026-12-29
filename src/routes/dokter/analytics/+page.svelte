@@ -4153,4 +4153,138 @@
 			gap: 0.375rem;
 		}
 	}
+
+	/* === Dark Mode Overrides === */
+	:global(html.dark) .analytics-page {
+		color: #f1f5f9;
+	}
+	:global(html.dark) .analytics-header,
+	:global(html.dark) .date-range-card,
+	:global(html.dark) .kpi-card,
+	:global(html.dark) .chart-card,
+	:global(html.dark) .satusehat-section,
+	:global(html.dark) .recent-item,
+	:global(html.dark) .type-stat,
+	:global(html.dark) .filter-card {
+		background: #111b2e;
+		border-color: #233046;
+		color: #f1f5f9;
+	}
+	:global(html.dark) .quick-ranges,
+	:global(html.dark) .view-toggle {
+		background: #0f172a;
+		border-color: #233046;
+	}
+	:global(html.dark) .view-btn,
+	:global(html.dark) .range-btn {
+		color: #94a3b8;
+	}
+	:global(html.dark) .view-btn:hover,
+	:global(html.dark) .range-btn:hover {
+		background: rgba(30, 41, 59, 0.8);
+		color: #f8fafc;
+	}
+	:global(html.dark) .view-btn.active,
+	:global(html.dark) .range-btn.active {
+		background: #1e293b;
+		color: #60a5fa;
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+	}
+	:global(html.dark) .analytics-title,
+	:global(html.dark) .chart-title,
+	:global(html.dark) .kpi-value,
+	:global(html.dark) .doughnut-value,
+	:global(html.dark) .recent-name,
+	:global(html.dark) .satusehat-section-title {
+		color: #f8fafc;
+	}
+	:global(html.dark) .kpi-blue .kpi-icon-wrap,
+	:global(html.dark) .chart-icon-box.bg-indigo {
+		background: rgba(99, 102, 241, 0.18);
+		color: #a5b4fc;
+	}
+	:global(html.dark) .kpi-cyan .kpi-icon-wrap,
+	:global(html.dark) .chart-icon-box.bg-cyan {
+		background: rgba(6, 182, 212, 0.18);
+		color: #67e8f9;
+	}
+	:global(html.dark) .kpi-purple .kpi-icon-wrap,
+	:global(html.dark) .chart-icon-box.bg-purple {
+		background: rgba(168, 85, 247, 0.18);
+		color: #d8b4fe;
+	}
+	:global(html.dark) .kpi-teal .kpi-icon-wrap,
+	:global(html.dark) .chart-icon-box.bg-teal {
+		background: rgba(20, 184, 166, 0.18);
+		color: #5eead4;
+	}
+	:global(html.dark) .kpi-orange .kpi-icon-wrap,
+	:global(html.dark) .chart-icon-box.bg-orange {
+		background: rgba(249, 115, 22, 0.18);
+		color: #fdba74;
+	}
+	:global(html.dark) .kpi-amber .kpi-icon-wrap,
+	:global(html.dark) .chart-icon-box.bg-amber {
+		background: rgba(245, 158, 11, 0.18);
+		color: #fcd34d;
+	}
+	:global(html.dark) .kpi-indigo .kpi-icon-wrap {
+		background: rgba(99, 102, 241, 0.18);
+		color: #a5b4fc;
+	}
+	:global(html.dark) .kpi-emerald .kpi-icon-wrap,
+	:global(html.dark) .chart-icon-box.bg-emerald {
+		background: rgba(16, 185, 129, 0.18);
+		color: #6ee7b7;
+	}
+	:global(html.dark) .chart-icon-box.bg-blue {
+		background: rgba(59, 130, 246, 0.18);
+		color: #93c5fd;
+	}
+	:global(html.dark) .chart-icon-box.bg-pink {
+		background: rgba(236, 72, 153, 0.18);
+		color: #f9a8d4;
+	}
+	:global(html.dark) .type-badge.finding {
+		background: rgba(14, 165, 233, 0.18);
+		color: #7dd3fc;
+	}
+	:global(html.dark) .type-badge.procedure {
+		background: rgba(16, 185, 129, 0.18);
+		color: #6ee7b7;
+	}
+	:global(html.dark) .type-badge.situation {
+		background: rgba(245, 158, 11, 0.18);
+		color: #fcd34d;
+	}
+	:global(html.dark) .type-badge.event {
+		background: rgba(139, 92, 246, 0.18);
+		color: #c4b5fd;
+	}
+	:global(html.dark) .data-table th,
+	:global(html.dark) .satusehat-table th {
+		background: rgba(15, 23, 42, 0.96);
+		border-color: #233046;
+		color: #cbd5e1;
+	}
+	:global(html.dark) .data-table td,
+	:global(html.dark) .satusehat-table td {
+		border-color: #1e293b;
+		color: #e2e8f0;
+	}
+	:global(html.dark) .code-badge,
+	:global(html.dark) .count-badge,
+	:global(html.dark) .chart-badge,
+	:global(html.dark) .form-mode-bar-wrap {
+		background: #1e293b;
+		color: #cbd5e1;
+	}
+	:global(html.dark) .ss-pill-warn {
+		background: rgba(245, 158, 11, 0.2);
+		color: #fcd34d;
+	}
+	:global(html.dark) .ss-pill-muted {
+		background: #1e293b;
+		color: #94a3b8;
+	}
 </style>

@@ -1,5 +1,5 @@
 import { j as json } from "../../../../../chunks/index.js";
-import { d as db, n as notifications, u as users, a as notificationReads } from "../../../../../chunks/index3.js";
+import { d as db, n as notifications, u as users, b as notificationReads } from "../../../../../chunks/index3.js";
 import { eq, sql, desc } from "drizzle-orm";
 async function GET({ locals }) {
   try {

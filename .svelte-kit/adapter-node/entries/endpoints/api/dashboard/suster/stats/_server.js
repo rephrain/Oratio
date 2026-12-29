@@ -1,5 +1,5 @@
 import { j as json } from "../../../../../../chunks/index.js";
-import { d as db, A as doctorSuster, e as encounters, i as statusHistory } from "../../../../../../chunks/index3.js";
+import { d as db, A as doctorSuster, e as encounters, j as statusHistory } from "../../../../../../chunks/index3.js";
 import { eq, sql, and, inArray, notInArray } from "drizzle-orm";
 async function GET({ locals, url }) {
   if (!locals.user?.id || locals.user.role !== "suster") {

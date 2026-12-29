@@ -9,13 +9,41 @@
 	export let limit = 20;
 	export let searchable = true;
 	export let searchPlaceholder = 'Cari...';
+	export let clientSide = false;
 
 	const dispatch = createEventDispatcher();
 	let searchTerm = '';
 	let sortKey = '';
 	let sortDir = 'asc';
 
-	$: totalPages = Math.ceil(total / limit) || 1;
+	$: processedData = (() => {
+		if (!clientSide) return data;
+		let rows = [...data];
+		const q = searchTerm.trim().toLowerCase();
+		if (q) {
+			rows = rows.filter((row) =>
+				columns.some((col) => {
+					const val = getCellValue(row, col);
+					return String(val ?? '').toLowerCase().includes(q);
+				})
+			);
+		}
+		if (sortKey) {
+			const col = columns.find((c) => c.key === sortKey);
+			rows.sort((a, b) => {
+				const va = col ? String(getCellValue(a, col) ?? '') : String(a[sortKey] ?? '');
+				const vb = col ? String(getCellValue(b, col) ?? '') : String(b[sortKey] ?? '');
+				return sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+			});
+		}
+		return rows;
+	})();
+
+	$: displayTotal = clientSide ? processedData.length : total;
+	$: totalPages = Math.ceil(displayTotal / limit) || 1;
+	$: displayRows = clientSide
+		? processedData.slice((page - 1) * limit, page * limit)
+		: data;
 
 	function handleSearch() {
 		dispatch('search', { term: searchTerm });
@@ -70,7 +98,7 @@
 				<div class="spinner spinner-lg" style="margin: 0 auto;"></div>
 				<p class="text-sm text-muted mt-4">Memuat data...</p>
 			</div>
-		{:else if data.length === 0}
+		{:else if displayRows.length === 0}
 			<div class="empty-state">
 				<div class="empty-state-icon">📭</div>
 				<div class="empty-state-title">Tidak ada data</div>
@@ -95,7 +123,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each data as row, i}
+					{#each displayRows as row, i}
 						<tr on:click={() => handleRowClick(row)} style="cursor: pointer;">
 							{#each columns as col}
 								<td>{getCellValue(row, col)}</td>
@@ -108,7 +136,7 @@
 		{/if}
 	</div>
 
-	{#if total > limit}
+	{#if displayTotal > limit}
 		<div class="pagination" style="padding: var(--space-4); border-top: 1px solid var(--border-color);">
 			<button class="pagination-btn" disabled={page <= 1} on:click={() => handlePage(page - 1)}>←</button>
 			{#each Array(Math.min(totalPages, 7)) as _, i}

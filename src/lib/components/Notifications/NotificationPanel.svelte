@@ -715,4 +715,93 @@
 		from { transform: rotate(0deg); }
 		to { transform: rotate(360deg); }
 	}
+
+	/* === Dark Mode Overrides === */
+	:global(html.dark) .notif-backdrop {
+		background: rgba(2, 6, 23, 0.6);
+	}
+	:global(html.dark) .notif-panel {
+		background: #111b2e;
+		border-left-color: #233046;
+		box-shadow: -8px 0 30px rgba(0, 0, 0, 0.5);
+		color: #f1f5f9;
+	}
+	:global(html.dark) .notif-header {
+		background: linear-gradient(135deg, #0f172a 0%, #111b2e 100%);
+		border-bottom-color: #233046;
+	}
+	:global(html.dark) .notif-header h3,
+	:global(html.dark) .notif-create-header,
+	:global(html.dark) .notif-empty h4,
+	:global(html.dark) .notif-item-title {
+		color: #f8fafc;
+	}
+	:global(html.dark) .notif-mark-all {
+		background: rgba(99, 102, 241, 0.16);
+		color: #a5b4fc;
+	}
+	:global(html.dark) .notif-mark-all:hover {
+		background: rgba(99, 102, 241, 0.28);
+	}
+	:global(html.dark) .notif-close {
+		color: #94a3b8;
+	}
+	:global(html.dark) .notif-close:hover {
+		background: #1e293b;
+		color: #f8fafc;
+	}
+	:global(html.dark) .notif-admin-section,
+	:global(html.dark) .notif-create-form {
+		background: #0f172a;
+		border-bottom-color: #233046;
+	}
+	:global(html.dark) .notif-input,
+	:global(html.dark) .notif-textarea {
+		background: #111b2e;
+		border-color: #334155;
+		color: #f1f5f9;
+	}
+	:global(html.dark) .notif-input:focus,
+	:global(html.dark) .notif-textarea:focus {
+		background: #111b2e;
+		border-color: #6366f1;
+	}
+	:global(html.dark) .notif-btn-cancel {
+		background: #1e293b;
+		border-color: #334155;
+		color: #cbd5e1;
+	}
+	:global(html.dark) .notif-btn-cancel:hover {
+		background: #334155;
+		color: #f8fafc;
+	}
+	:global(html.dark) .notif-list {
+		background: #0b1220;
+	}
+	:global(html.dark) .notif-item {
+		background: #111b2e;
+		border-bottom-color: #1e293b;
+		color: #f1f5f9;
+	}
+	:global(html.dark) .notif-item:hover {
+		background: #1e293b;
+	}
+	:global(html.dark) .notif-item.unread {
+		background: rgba(99, 102, 241, 0.12);
+	}
+	:global(html.dark) .notif-item.unread:hover {
+		background: rgba(99, 102, 241, 0.2);
+	}
+	:global(html.dark) .notif-item-icon.icon-read {
+		background: #1e293b;
+		color: #94a3b8;
+	}
+	:global(html.dark) .notif-item-desc,
+	:global(html.dark) .notif-empty p {
+		color: #94a3b8;
+	}
+	:global(html.dark) .notif-spinner-lg {
+		border-color: #334155;
+		border-top-color: #818cf8;
+	}
 </style>

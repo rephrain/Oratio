@@ -91,4 +91,16 @@
 		0%, 100% { opacity: 1; transform: scale(1); }
 		50% { opacity: 0.5; transform: scale(0.9); }
 	}
+
+	:global(html.dark) .rt-status-container {
+		background: rgba(15, 23, 42, 0.78);
+		border-color: rgba(51, 65, 85, 0.85);
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+	}
+
+	:global(html.dark) .rt-status-container:hover {
+		background: #1e293b;
+		border-color: #475569;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+	}
 </style>

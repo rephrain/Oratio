@@ -1,6 +1,192 @@
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import puppeteer from 'puppeteer';
+
+//  TEMPORARY placeholder PDF ─────────────────────────────────────────────
+// Returned instead of a rendered document while PDF generation is being reworked.
+// Set PDF_PLACEHOLDER=0 in the environment to re-enable real generation.
+const PDF_PLACEHOLDER_MODE = process.env.PDF_PLACEHOLDER !== '0';
+
+function buildPlaceholderPdf() {
+    const esc = (s) => s.replace(/[\\()]/g, '\\$&');
+    const content =
+        'BT /F1 22 Tf 60 760 Td (' + esc('Document temporarily unavailable') + ') Tj ET\n' +
+        'BT /F1 12 Tf 60 725 Td (' + esc('PDF generation is currently being upgraded.') + ') Tj ET\n' +
+        'BT /F1 12 Tf 60 705 Td (' + esc('Please try again later or contact the clinic administrator.') + ') Tj ET\n' +
+        'BT /F1 9 Tf 60 60 Td (' + esc('ORATIO CLINIC - placeholder document') + ') Tj ET\n';
+    const objs = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}endstream`
+    ];
+    let out = '%PDF-1.4\n';
+    const offsets = [];
+    objs.forEach((body, i) => {
+        offsets.push(Buffer.byteLength(out, 'latin1'));
+        out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    });
+    const xref = Buffer.byteLength(out, 'latin1');
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    offsets.forEach(o => { out += String(o).padStart(10, '0') + ' 00000 n \n'; });
+    out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    return Buffer.from(out, 'latin1');
+}
+const PLACEHOLDER_PDF = buildPlaceholderPdf();
+//  Shared Chromium + serialized job queue ──────────────────────────────────
+// One long-lived browser for all PDF generators. Jobs run one at a time
+// (concurrency 1); each job gets its own page, always closed afterwards.
+// The browser is only relaunched when it has disconnected or a job hung.
+
+const PDF_JOB_TIMEOUT_MS = Number(process.env.PDF_JOB_TIMEOUT_MS) || 90000;
+
+const PDF_PAGE_OPTIONS = {
+    format: 'A4',
+    printBackground: true,
+    margin: { top: '10mm', bottom: '10mm', left: '8mm', right: '8mm' }
+};
+
+let sharedBrowser = null;
+let queueTail = Promise.resolve();
+
+function isAlive(b) {
+    return !!b && (typeof b.connected === 'boolean' ? b.connected : b.isConnected());
+}
+
+// IMPORTANT: this refactor addresses browser lifecycle and concurrency. It does
+// NOT prove the underlying NAS I/O issue is fixed. Still verify that Chromium
+// launches reliably and that the first PDF request succeeds on a cold browser.
+
+const PDF_MAX_JOBS_PER_BROWSER = Number(process.env.PDF_MAX_JOBS_PER_BROWSER) || 200;
+const PDF_IDLE_CLOSE_MS = process.env.PDF_IDLE_CLOSE_MS !== undefined
+    ? Number(process.env.PDF_IDLE_CLOSE_MS) : 15 * 60 * 1000; // 0 = never close
+let jobsOnBrowser = 0;
+let idleTimer = null;
+
+// Only called from inside the queue, so launches can never overlap.
+async function getBrowser() {
+    if (isAlive(sharedBrowser)) return sharedBrowser;
+    await discardBrowser();
+    const t0 = Date.now();
+    // Profile + cache on LOCAL disk (never a NAS mount), fresh per launch.
+    const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oratio-pdf-'));
+    const cleanup = () => { try { fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* ignore */ } };
+    let b;
+    try {
+        b = await puppeteer.launch({
+            headless: "new",
+            userDataDir: profileDir,
+            args: [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--disable-dev-shm-usage',
+                '--disable-gpu',
+                '--no-first-run',
+                '--no-default-browser-check',
+                '--disable-extensions',
+                '--disable-background-networking',
+                '--disable-component-update',
+                '--disable-default-apps',
+                '--disable-sync',
+                '--disable-translate',
+                '--metrics-recording-only',
+                '--mute-audio'
+            ],
+            executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined
+        });
+    } catch (err) {
+        cleanup();
+        console.error(`[PDF] Chromium launch FAILED after ${Date.now() - t0}ms:`, err?.message || err);
+        throw err;
+    }
+    b.on('disconnected', () => {
+        if (sharedBrowser === b) sharedBrowser = null;
+        cleanup();
+    });
+    sharedBrowser = b;
+    jobsOnBrowser = 0;
+    console.log(`[PDF] Chromium launched in ${Date.now() - t0}ms`);
+    return b;
+}
+
+async function discardBrowser() {
+    clearTimeout(idleTimer);
+    const b = sharedBrowser;
+    sharedBrowser = null;
+    jobsOnBrowser = 0;
+    if (!b) return;
+    try { await b.close(); } catch { /* already dead */ }
+    try { b.process()?.kill('SIGKILL'); } catch { /* ignore */ }
+}
+
+function scheduleIdleClose() {
+    clearTimeout(idleTimer);
+    if (!PDF_IDLE_CLOSE_MS) return;
+    idleTimer = setTimeout(() => { enqueue(() => discardBrowser()).catch(() => {}); }, PDF_IDLE_CLOSE_MS);
+    idleTimer.unref?.();
+}
+function enqueue(job) {
+    const run = queueTail.then(() => job());
+    queueTail = run.catch(() => { }); // a failed job must not break the chain
+    return run;
+}
+
+function withPdfPage(fn) {
+    return enqueue(async () => {
+        clearTimeout(idleTimer);
+        const t0 = Date.now();
+        const browser = await getBrowser();
+        const page = await browser.newPage();
+        let timer;
+        let timedOut = false;
+        let ok = false;
+        try {
+            page.on('requestfailed', req => console.error('[PDF REQUEST FAILED]', req.url(), req.failure()?.errorText || ''));
+            page.on('response', res => { if (res.status() >= 400) console.error('[PDF RESPONSE ERROR]', res.status(), res.url()); });
+
+            const timeout = new Promise((_, reject) => {
+                timer = setTimeout(() => {
+                    timedOut = true;
+                    reject(new Error(`PDF job timed out after ${PDF_JOB_TIMEOUT_MS}ms`));
+                }, PDF_JOB_TIMEOUT_MS);
+            });
+            const result = await Promise.race([fn(page), timeout]);
+            ok = true;
+            return result;
+        } finally {
+            clearTimeout(timer);
+            jobsOnBrowser++;
+            if (timedOut || jobsOnBrowser >= PDF_MAX_JOBS_PER_BROWSER) {
+                // Hung page or recycle threshold: replace the browser.
+                await discardBrowser();
+            } else {
+                await page.close().catch(() => {});
+            }
+            console.log(`[PDF] job ${ok ? 'ok' : 'FAILED'} in ${Date.now() - t0}ms`);
+            scheduleIdleClose();
+        }
+    });
+}
+
+// Call once at server start (not during build) so the first real request is warm.
+export function warmPdfBrowser() {
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return Promise.resolve();
+    return enqueue(async () => {
+        const t0 = Date.now();
+        const browser = await getBrowser();
+        const page = await browser.newPage();
+        try { await page.setContent('<html><body>warm</body></html>', { waitUntil: 'load', timeout: 30000 }); }
+        finally { await page.close().catch(() => {}); }
+        console.log(`[PDF] warm-up done in ${Date.now() - t0}ms`);
+        scheduleIdleClose();
+    }).catch(err => console.error('[PDF] warm-up failed:', err?.message || err));
+}
+// Don't orphan Chromium if Node exits. Sync-only is allowed in 'exit'.
+process.once('exit', () => {
+    try { sharedBrowser?.process()?.kill('SIGKILL'); } catch { /* ignore */ }
+});
 
 const fmt = (v, fb = '-') => v || fb;
 
@@ -99,7 +285,7 @@ const MINIMAL_PDF = Buffer.from(
 );
 
 export async function generatePatientProfilePdf(data) {
-    if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return PLACEHOLDER_PDF;
     const { patient, allergies = [], diseases = [], medications = [] } = data;
     const logo = getLogoBase64();
     const bpStatus = fmtBpStatus(patient.tekanan_darah);
@@ -673,24 +859,8 @@ export async function generatePatientProfilePdf(data) {
         fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
     }
 
-    const browser = await puppeteer.launch({
-        headless: "new",
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-gpu'
-        ],
-        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined
-    });
-
-    try {
-        const page = await browser.newPage();
-
-        page.on('requestfailed', req => console.error('[PDF REQUEST FAILED]', req.url(), req.failure()?.errorText || ''));
-        page.on('response', res => { if (res.status() >= 400) console.error('[PDF RESPONSE ERROR]', res.status(), res.url()); });
-
-        await page.setContent(htmlBody, { waitUntil: 'networkidle0', timeout: 60000 });
+    return withPdfPage(async (page) => {
+        await page.setContent(htmlBody, { waitUntil: 'load', timeout: 60000 });
         await page.evaluate(async () => {
             if (typeof document !== 'undefined' && document.fonts) {
                 // Explicitly load the icon font glyphs used on the page so the
@@ -707,26 +877,12 @@ export async function generatePatientProfilePdf(data) {
                 await document.fonts.ready;
             }
         });
-
-        const pdfBuffer = await page.pdf({
-            format: 'A4',
-            printBackground: true,
-            margin: {
-                top: '10mm',
-                bottom: '10mm',
-                left: '8mm',
-                right: '8mm'
-            }
-        });
-
-        return pdfBuffer;
-    } finally {
-        await browser.close();
-    }
+        return await page.pdf(PDF_PAGE_OPTIONS);
+    });
 }
 
 export async function generateSoapFormPdf(data) {
-    if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return PLACEHOLDER_PDF;
     const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], rxText } = data;
     const logo = getLogoBase64();
     const sysRef = `ORATIO-CLINIC-ENC-${encounter.id}`;
@@ -1105,37 +1261,15 @@ export async function generateSoapFormPdf(data) {
         fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
     }
 
-    const browser = await puppeteer.launch({
-        headless: "new",
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-gpu'
-        ],
-        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined
-    });
-
-    try {
-        const page = await browser.newPage();
-        page.on('requestfailed', req => console.error('[PDF REQUEST FAILED]', req.url(), req.failure()?.errorText || ''));
-        page.on('response', res => { if (res.status() >= 400) console.error('[PDF RESPONSE ERROR]', res.status(), res.url()); });
-
-        await page.setContent(htmlBody, { waitUntil: 'networkidle0', timeout: 60000 });
+    return withPdfPage(async (page) => {
+        await page.setContent(htmlBody, { waitUntil: 'load', timeout: 60000 });
         await page.evaluate(async () => {
             if (typeof document !== 'undefined' && document.fonts) {
                 await document.fonts.ready;
             }
         });
-        const pdfBuffer = await page.pdf({
-            format: 'A4',
-            printBackground: true,
-            margin: { top: '10mm', bottom: '10mm', left: '8mm', right: '8mm' }
-        });
-        return pdfBuffer;
-    } finally {
-        await browser.close();
-    }
+        return await page.pdf(PDF_PAGE_OPTIONS);
+    });
 }
 
 
@@ -1374,7 +1508,7 @@ function renderOdontogramChartHtml(odontogramMap) {
 }
 
 export async function generateSoapWhoFormPdf(data) {
-    if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return PLACEHOLDER_PDF;
     const { encounter, patient, doctor, prescriptions = [], referrals = [], items = [], rxText, odontograms = [], odontogramDetails = [] } = data;
     const logo = getLogoBase64();
     const sysRef = `ORATIO-CLINIC-WHO-${encounter.id}`;
@@ -1874,43 +2008,21 @@ export async function generateSoapWhoFormPdf(data) {
         fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
     }
 
-    const browser = await puppeteer.launch({
-        headless: "new",
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-gpu'
-        ],
-        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined
-    });
-
-    try {
-        const page = await browser.newPage();
-        page.on('requestfailed', req => console.error('[PDF REQUEST FAILED]', req.url(), req.failure()?.errorText || ''));
-        page.on('response', res => { if (res.status() >= 400) console.error('[PDF RESPONSE ERROR]', res.status(), res.url()); });
-
-        await page.setContent(htmlBody, { waitUntil: 'networkidle0', timeout: 60000 });
+    return withPdfPage(async (page) => {
+        await page.setContent(htmlBody, { waitUntil: 'load', timeout: 60000 });
         await page.evaluate(async () => {
             if (typeof document !== 'undefined' && document.fonts) {
                 await document.fonts.ready;
             }
         });
-        const pdfBuffer = await page.pdf({
-            format: 'A4',
-            printBackground: true,
-            margin: { top: '10mm', bottom: '10mm', left: '8mm', right: '8mm' }
-        });
-        return pdfBuffer;
-    } finally {
-        await browser.close();
-    }
+        return await page.pdf(PDF_PAGE_OPTIONS);
+    });
 }
 
 
 
 export async function generatePaymentReceiptPdf(data) {
-    if (DISABLE_PDF_GENERATION) return MINIMAL_PDF;
+    if (PDF_PLACEHOLDER_MODE || DISABLE_PDF_GENERATION) return PLACEHOLDER_PDF;
     const { payment, encounter, patient, doctor, cashier, items = [] } = data;
     const logo = getLogoBase64();
     const sysRef = `INV-${new Date().getFullYear()}-${payment.id.toString().split('-')[0].toUpperCase()}`;
@@ -2139,35 +2251,13 @@ export async function generatePaymentReceiptPdf(data) {
         fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
     }
 
-    const browser = await puppeteer.launch({
-        headless: "new",
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-gpu'
-        ],
-        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined
-    });
-
-    try {
-        const page = await browser.newPage();
-        page.on('requestfailed', req => console.error('[PDF REQUEST FAILED]', req.url(), req.failure()?.errorText || ''));
-        page.on('response', res => { if (res.status() >= 400) console.error('[PDF RESPONSE ERROR]', res.status(), res.url()); });
-
-        await page.setContent(htmlBody, { waitUntil: 'networkidle0', timeout: 60000 });
+    return withPdfPage(async (page) => {
+        await page.setContent(htmlBody, { waitUntil: 'load', timeout: 60000 });
         await page.evaluate(async () => {
             if (typeof document !== 'undefined' && document.fonts) {
                 await document.fonts.ready;
             }
         });
-        const pdfBuffer = await page.pdf({
-            format: 'A4',
-            printBackground: true,
-            margin: { top: '10mm', bottom: '10mm', left: '8mm', right: '8mm' }
-        });
-        return pdfBuffer;
-    } finally {
-        await browser.close();
-    }
+        return await page.pdf(PDF_PAGE_OPTIONS);
+    });
 }

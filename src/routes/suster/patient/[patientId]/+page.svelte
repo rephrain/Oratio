@@ -38,30 +38,35 @@
 	}
 
 	const encColumns = [
-		{ key: "id", label: "ID", format: (_, r) => r.encounter?.id || "-" },
+		{ key: "id", label: "ID", sortable: true, format: (_, r) => r.encounter?.id || "-" },
 		{
 			key: "date",
 			label: "Tanggal",
+			sortable: true,
 			format: (_, r) => formatDate(r.encounter?.created_at),
 		},
 		{
 			key: "status",
 			label: "Status",
+			sortable: true,
 			format: (_, r) => r.encounter?.status || "-",
 		},
 		{
 			key: "mode",
 			label: "Mode",
+			sortable: true,
 			format: (_, r) => r.encounter?.form_mode || "-",
 		},
 		{
 			key: "doctor",
 			label: "Dokter",
+			sortable: true,
 			format: (_, r) => r.doctor_name || "-",
 		},
 		{
 			key: "satusehat",
 			label: "SATUSEHAT",
+			sortable: true,
 			format: (_, r) =>
 				r.encounter?.send_to_satusehat
 					? r.encounter?.satusehat_encounter_id
@@ -175,7 +180,8 @@
 				columns={encColumns}
 				total={filteredEncounters.length}
 				limit={100}
-				searchable={false}
+				searchable={true}
+				clientSide={true}
 			/>
 		</div>
 	{:else}

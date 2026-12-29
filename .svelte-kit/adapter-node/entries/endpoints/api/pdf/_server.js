@@ -1,5 +1,5 @@
 import { j as json } from "../../../../chunks/index.js";
-import { d as db, p as patients, c as patientDiseaseHistory, t as terminologyMaster, f as patientAllergy, g as patientMedication, e as encounters, u as users, v as encounterPrescriptions, j as encounterOdontograms, o as odontogramTeeth, k as odontogramSurfaces, l as odontogramRestorations, m as odontogramRestorationSurfaces, q as odontogramDiagnoses, r as odontogramProcedures } from "../../../../chunks/index3.js";
+import { d as db, p as patients, f as patientDiseaseHistory, t as terminologyMaster, g as patientAllergy, h as patientMedication, e as encounters, u as users, w as encounterPrescriptions, k as encounterOdontograms, o as odontogramTeeth, l as odontogramSurfaces, m as odontogramRestorations, q as odontogramRestorationSurfaces, r as odontogramDiagnoses, v as odontogramProcedures } from "../../../../chunks/index3.js";
 import { eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import "pdfmake";

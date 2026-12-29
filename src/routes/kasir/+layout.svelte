@@ -9,6 +9,7 @@
 	import ProfileModal from '$lib/components/Profile/ProfileModal.svelte';
 	import ChatPanel from '$lib/components/Chat/ChatPanel.svelte';
 	import NotificationPanel from '$lib/components/Notifications/NotificationPanel.svelte';
+	import ThemeToggle from '$lib/components/UI/ThemeToggle.svelte';
 
 	export let data;
 	$: user = data?.user;
@@ -26,7 +27,7 @@
 </svelte:head>
 
 <div
-	class="font-display text-slate-900 bg-background-light flex h-screen overflow-hidden w-full"
+	class="role-kasir font-display text-slate-900 bg-background-light flex h-screen overflow-hidden w-full"
 >
 	{#if $isMobileSidebarOpen}
 		<button
@@ -83,6 +84,7 @@
 						{/if}
 					</button>
 				</div>
+				<ThemeToggle />
 				<div class="h-8 w-px bg-slate-200"></div>
 				<div class="relative">
 					<button

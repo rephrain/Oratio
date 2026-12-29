@@ -1617,4 +1617,131 @@
 		border-radius: 50%;
 		animation: chatSpin 0.6s linear infinite;
 	}
+
+	/* === Dark Mode Overrides === */
+	:global(html.dark) .chat-backdrop {
+		background: rgba(2, 6, 23, 0.6);
+	}
+	:global(html.dark) .chat-panel {
+		background: rgba(17, 27, 46, 0.98);
+		border-color: rgba(51, 65, 85, 0.8);
+		box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(35, 48, 70, 0.9);
+		color: #f1f5f9;
+	}
+	:global(html.dark) .chat-panel-header {
+		background: rgba(15, 23, 42, 0.95);
+		border-bottom-color: #233046;
+	}
+	:global(html.dark) .chat-panel-header h2,
+	:global(html.dark) .chat-header-name,
+	:global(html.dark) .chat-conversation-name,
+	:global(html.dark) .chat-user-name,
+	:global(html.dark) .chat-empty-title {
+		color: #f8fafc;
+	}
+	:global(html.dark) .chat-icon-btn {
+		color: #94a3b8;
+	}
+	:global(html.dark) .chat-icon-btn:hover {
+		background: #1e293b;
+		color: #f8fafc;
+	}
+	:global(html.dark) .chat-panel-body,
+	:global(html.dark) .chat-messages,
+	:global(html.dark) .chat-broadcast-view {
+		background: #0b1220;
+	}
+	:global(html.dark) .chat-messages::-webkit-scrollbar-thumb {
+		background: rgba(148, 163, 184, 0.25);
+	}
+	:global(html.dark) .chat-messages::-webkit-scrollbar-thumb:hover {
+		background: rgba(148, 163, 184, 0.45);
+	}
+	:global(html.dark) .chat-empty-subtitle,
+	:global(html.dark) .chat-conversation-preview,
+	:global(html.dark) .chat-conversation-time,
+	:global(html.dark) .chat-search-icon {
+		color: #94a3b8;
+	}
+	:global(html.dark) .chat-conversation-item,
+	:global(html.dark) .chat-user-item {
+		border-bottom-color: #1e293b;
+	}
+	:global(html.dark) .chat-conversation-item:hover,
+	:global(html.dark) .chat-user-item:hover {
+		background: #1e293b;
+	}
+	:global(html.dark) .chat-conversation-item.has-unread {
+		background: rgba(59, 130, 246, 0.12);
+	}
+	:global(html.dark) .chat-conversation-item.has-unread:hover {
+		background: rgba(59, 130, 246, 0.2);
+	}
+	:global(html.dark) .has-unread .chat-conversation-preview {
+		color: #e2e8f0;
+	}
+	:global(html.dark) .role-admin-badge {
+		background: rgba(99, 102, 241, 0.2);
+		color: #a5b4fc;
+	}
+	:global(html.dark) .chat-search-wrapper {
+		background: #0f172a;
+		border-bottom-color: #233046;
+	}
+	:global(html.dark) .chat-search-input {
+		background: #111b2e;
+		border-color: #334155;
+		color: #f1f5f9;
+	}
+	:global(html.dark) .chat-date-sep span {
+		background: #1e293b;
+		color: #cbd5e1;
+	}
+	:global(html.dark) .chat-bubble-other {
+		background: #1e293b;
+		color: #f1f5f9;
+		border-color: #334155;
+	}
+	:global(html.dark) .chat-bubble-other .chat-bubble-time {
+		color: #94a3b8;
+	}
+	:global(html.dark) .chat-input-wrapper {
+		background: rgba(15, 23, 42, 0.95);
+		border-top-color: #233046;
+	}
+	:global(html.dark) .chat-input-box {
+		background: #111b2e;
+		border-color: #334155;
+	}
+	:global(html.dark) .chat-textarea {
+		background: transparent;
+		color: #f1f5f9;
+	}
+	:global(html.dark) .chat-textarea::placeholder {
+		color: #64748b;
+	}
+	:global(html.dark) .chat-send-btn:disabled {
+		background: #334155;
+		color: #64748b;
+	}
+	:global(html.dark) .chat-broadcast-banner {
+		background: rgba(59, 130, 246, 0.14);
+		border-color: rgba(59, 130, 246, 0.3);
+	}
+	:global(html.dark) .chat-broadcast-banner p {
+		color: #bfdbfe;
+	}
+	:global(html.dark) .chat-broadcast-textarea {
+		background: #111b2e;
+		border-color: #334155;
+		color: #f1f5f9;
+	}
+	:global(html.dark) .chat-status-msg.success {
+		background: rgba(16, 185, 129, 0.16);
+		color: #6ee7b7;
+	}
+	:global(html.dark) .chat-status-msg.error {
+		background: rgba(239, 68, 68, 0.16);
+		color: #fda4af;
+	}
 </style>

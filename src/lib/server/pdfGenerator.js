@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer';
 //  TEMPORARY placeholder PDF ─────────────────────────────────────────────
 // Returned instead of a rendered document while PDF generation is being reworked.
 // Set PDF_PLACEHOLDER=0 in the environment to re-enable real generation.
-const PDF_PLACEHOLDER_MODE = process.env.PDF_PLACEHOLDER !== '0';
+const PDF_PLACEHOLDER_MODE = process.env.PDF_PLACEHOLDER === '1';
 
 function buildPlaceholderPdf() {
     const esc = (s) => s.replace(/[\\()]/g, '\\$&');
@@ -77,6 +77,8 @@ async function getBrowser() {
     try {
         b = await puppeteer.launch({
             headless: "new",
+            timeout: 90000,
+            protocolTimeout: 60000,
             userDataDir: profileDir,
             args: [
                 '--no-sandbox',
@@ -138,7 +140,10 @@ function withPdfPage(fn) {
         clearTimeout(idleTimer);
         const t0 = Date.now();
         const browser = await getBrowser();
-        const page = await browser.newPage();
+        const page = await browser.newPage().catch(async (e) => {
+            await discardBrowser();
+            throw e;
+        });
         let timer;
         let timedOut = false;
         let ok = false;
@@ -167,6 +172,16 @@ function withPdfPage(fn) {
             console.log(`[PDF] job ${ok ? 'ok' : 'FAILED'} in ${Date.now() - t0}ms`);
             scheduleIdleClose();
         }
+    });
+}
+
+function renderPdf(html) {
+    return withPdfPage(async (page) => {
+        await page.setRequestInterception(true);
+        page.on('request', req =>
+            /^(data:|about:)/.test(req.url()) ? req.continue() : req.abort());
+        await page.setContent(html, { waitUntil: 'load', timeout: 30000 });
+        return page.pdf(PDF_PAGE_OPTIONS);
     });
 }
 
@@ -260,7 +275,7 @@ function resolvePath(...candidates) {
 
 function getLogoBase64() {
     const p = resolvePath('static/logo.png', 'build/client/logo.png');
-    if (!p) return 'https://lh3.googleusercontent.com/aida/ADBb0ugkoJjiR39Et5_D-3ACRzFJ3c7tkkvDC9e3c8DrpH2lFk8Zfafuf2HWT87RZCWcXPR3nkZNHF560v1IwKPSSFTWG8UtDyAMysKE8eze6BXIJX5R3BT0QpSECwr34llkij_v2xFaJuMf9VssrP-o_eHOW_UbxnsvHM9ZKscc_h0UjpuWjIVxSXgpUKeZz2Zwjf70Ugbn3hrwrcWfKFPYsuVJaZG9V8n3l2zhNqQfOuCYdC7jevVoakaMq9bhSxNqf9CMh-B8GzOHRw';
+    if (!p) return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     return 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
 }
 
@@ -435,7 +450,6 @@ export async function generatePatientProfilePdf(data) {
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Patient Profile — ${fmt(patient.nama_lengkap)}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Mono:wght@500&family=Lora:ital@0;1&display=swap" rel="stylesheet"/>
     <style>
         * { box-sizing: border-box; -webkit-font-smoothing: antialiased; margin: 0; padding: 0; }
         body { font-family: 'Sora', sans-serif; background: #fff; color: #0E1523; }
@@ -859,26 +873,7 @@ export async function generatePatientProfilePdf(data) {
         fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
     }
 
-    return withPdfPage(async (page) => {
-        await page.setContent(htmlBody, { waitUntil: 'load', timeout: 60000 });
-        await page.evaluate(async () => {
-            if (typeof document !== 'undefined' && document.fonts) {
-                // Explicitly load the icon font glyphs used on the page so the
-                // ligature text (e.g. "warning", "fingerprint") never leaks
-                // into the PDF if document.fonts.ready resolves too early.
-                const iconGlyphs = [
-                    'warning', 'monitor_heart', 'pregnant_woman', 'fingerprint',
-                    'location_on', 'vital_signs', 'vaccines', 'history_edu',
-                    'person', 'family_history', 'medication', 'calendar_today'
-                ].join(' ');
-                try {
-                    await document.fonts.load('300 20px "Material Symbols Outlined"', iconGlyphs);
-                } catch (e) { /* font may already be loaded or unavailable */ }
-                await document.fonts.ready;
-            }
-        });
-        return await page.pdf(PDF_PAGE_OPTIONS);
-    });
+    return renderPdf(htmlBody);
 }
 
 export async function generateSoapFormPdf(data) {
@@ -992,7 +987,6 @@ export async function generateSoapFormPdf(data) {
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Encounter Record — ${fmt(encounter.id)}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Mono:wght@500&family=Lora:ital@0;1&display=swap" rel="stylesheet"/>
     <style>
         * { box-sizing: border-box; -webkit-font-smoothing: antialiased; margin: 0; padding: 0; }
         body { font-family: 'Sora', sans-serif; background: #fff; color: #0E1523; }
@@ -1261,15 +1255,7 @@ export async function generateSoapFormPdf(data) {
         fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
     }
 
-    return withPdfPage(async (page) => {
-        await page.setContent(htmlBody, { waitUntil: 'load', timeout: 60000 });
-        await page.evaluate(async () => {
-            if (typeof document !== 'undefined' && document.fonts) {
-                await document.fonts.ready;
-            }
-        });
-        return await page.pdf(PDF_PAGE_OPTIONS);
-    });
+    return renderPdf(htmlBody);
 }
 
 
@@ -1693,7 +1679,6 @@ export async function generateSoapWhoFormPdf(data) {
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Encounter Record — ${fmt(encounter.id)}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Mono:wght@500&family=Lora:ital@0;1&display=swap" rel="stylesheet"/>
     <style>
         * { box-sizing: border-box; -webkit-font-smoothing: antialiased; margin: 0; padding: 0; }
         body { font-family: 'Sora', sans-serif; background: #fff; color: #0E1523; }
@@ -2008,15 +1993,7 @@ export async function generateSoapWhoFormPdf(data) {
         fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
     }
 
-    return withPdfPage(async (page) => {
-        await page.setContent(htmlBody, { waitUntil: 'load', timeout: 60000 });
-        await page.evaluate(async () => {
-            if (typeof document !== 'undefined' && document.fonts) {
-                await document.fonts.ready;
-            }
-        });
-        return await page.pdf(PDF_PAGE_OPTIONS);
-    });
+    return renderPdf(htmlBody);
 }
 
 
@@ -2064,7 +2041,6 @@ export async function generatePaymentReceiptPdf(data) {
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Payment Receipt — ${sysRef}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=DM+Mono:wght@500&family=Lora:ital@0;1&display=swap" rel="stylesheet"/>
     <style>
         * { box-sizing: border-box; -webkit-font-smoothing: antialiased; margin: 0; padding: 0; }
         body { font-family: 'Sora', sans-serif; background: #fff; color: #0E1523; }
@@ -2251,13 +2227,5 @@ export async function generatePaymentReceiptPdf(data) {
         fsMod.writeFileSync(process.env.DEBUG_DUMP_HTML, htmlBody);
     }
 
-    return withPdfPage(async (page) => {
-        await page.setContent(htmlBody, { waitUntil: 'load', timeout: 60000 });
-        await page.evaluate(async () => {
-            if (typeof document !== 'undefined' && document.fonts) {
-                await document.fonts.ready;
-            }
-        });
-        return await page.pdf(PDF_PAGE_OPTIONS);
-    });
+    return renderPdf(htmlBody);
 }

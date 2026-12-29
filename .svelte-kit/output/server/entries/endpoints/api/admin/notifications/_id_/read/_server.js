@@ -1,5 +1,5 @@
 import { j as json } from "../../../../../../../chunks/index.js";
-import { d as db, a as notificationReads } from "../../../../../../../chunks/index3.js";
+import { d as db, b as notificationReads } from "../../../../../../../chunks/index3.js";
 async function POST({ params, locals }) {
   try {
     const user = locals.user;

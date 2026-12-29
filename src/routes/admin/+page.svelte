@@ -6,11 +6,24 @@
 	import { addToast } from "$lib/stores/toast.js";
 
 	let stats = {};
+	let trends = { users: 0, encounters: 0, patients: 0, payments: 0 };
 	let recentActivity = [];
 	let onShiftNow = [];
 	let loading = true;
 	let runningCron = false;
 	let dashboardStore;
+
+	function formatTrend(val) {
+		const n = Number(val || 0);
+		return n > 0 ? `+${n}%` : `${n}%`;
+	}
+
+	function trendClass(val) {
+		const n = Number(val || 0);
+		if (n > 0) return 'text-emerald-500 bg-emerald-500/10';
+		if (n < 0) return 'text-rose-500 bg-rose-500/10';
+		return 'text-slate-500 bg-slate-500/10';
+	}
 
 	async function triggerCron() {
 		if (runningCron) return;
@@ -68,6 +81,7 @@
 			if (val) {
 				recentActivity = val.recentActivity || [];
 				onShiftNow = val.onShiftNow || [];
+				if (val.trends) trends = val.trends;
 			}
 		});
 
@@ -166,8 +180,9 @@
 					></div>
 				{:else}
 					<span
-						class="text-emerald-500 text-xs font-bold bg-emerald-500/10 px-2 py-1 rounded-full"
-						>+8%</span
+						class="{trendClass(trends.users)} text-xs font-bold px-2 py-1 rounded-full"
+						title="Last 30 days vs previous 30 days"
+						>{formatTrend(trends.users)}</span
 					>
 				{/if}
 			</div>
@@ -204,8 +219,9 @@
 					></div>
 				{:else}
 					<span
-						class="text-emerald-500 text-xs font-bold bg-emerald-500/10 px-2 py-1 rounded-full"
-						>+2%</span
+						class="{trendClass(trends.encounters)} text-xs font-bold px-2 py-1 rounded-full"
+						title="Last 30 days vs previous 30 days"
+						>{formatTrend(trends.encounters)}</span
 					>
 				{/if}
 			</div>
@@ -240,8 +256,9 @@
 					></div>
 				{:else}
 					<span
-						class="text-emerald-500 text-xs font-bold bg-emerald-500/10 px-2 py-1 rounded-full"
-						>+12%</span
+						class="{trendClass(trends.patients)} text-xs font-bold px-2 py-1 rounded-full"
+						title="Last 30 days vs previous 30 days"
+						>{formatTrend(trends.patients)}</span
 					>
 				{/if}
 			</div>
@@ -276,8 +293,9 @@
 					></div>
 				{:else}
 					<span
-						class="text-rose-500 text-xs font-bold bg-rose-500/10 px-2 py-1 rounded-full"
-						>-5%</span
+						class="{trendClass(trends.payments)} text-xs font-bold px-2 py-1 rounded-full"
+						title="Last 30 days vs previous 30 days"
+						>{formatTrend(trends.payments)}</span
 					>
 				{/if}
 			</div>

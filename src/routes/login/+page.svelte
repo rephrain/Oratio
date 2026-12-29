@@ -1,5 +1,6 @@
 <script>
 	import { goto } from "$app/navigation";
+	import ThemeToggle from "$lib/components/UI/ThemeToggle.svelte";
 
 	let username = "";
 	let password = "";
@@ -47,6 +48,10 @@
 <div
 	class="font-display bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen flex items-center justify-center relative overflow-hidden w-full"
 >
+	<!-- Theme Toggle -->
+	<div class="fixed top-5 right-5 z-50">
+		<ThemeToggle />
+	</div>
 	<!-- Background Decoration -->
 	<div class="absolute inset-0 z-0 pointer-events-none overflow-hidden">
 		<!-- Soft Animated Blobs -->

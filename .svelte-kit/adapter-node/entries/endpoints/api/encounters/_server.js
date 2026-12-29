@@ -1,5 +1,5 @@
 import { j as json } from "../../../../chunks/index.js";
-import { e as encounters, d as db, A as doctorSuster, u as users, p as patients, t as terminologyMaster, h as documents, i as statusHistory } from "../../../../chunks/index3.js";
+import { e as encounters, d as db, A as doctorSuster, u as users, p as patients, t as terminologyMaster, i as documents, j as statusHistory } from "../../../../chunks/index3.js";
 import { sql, eq, inArray, and, desc } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { g as getOrCreateTerminology } from "../../../../chunks/terminology.js";

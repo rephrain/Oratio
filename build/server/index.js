@@ -196,6 +196,18 @@ const options = {
 			--tw-bg-dark: #0f172a;
 		}
 	</style>
+	<script>
+		(function () {
+			try {
+				var saved = localStorage.getItem('oratio-theme');
+				var isDark = saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+				if (isDark) {
+					document.documentElement.classList.add('dark');
+					document.documentElement.style.colorScheme = 'dark';
+				}
+			} catch (e) {}
+		})();
+	<\/script>
 	<title>Oratio Clinic</title>
 	` + head + '\n</head>\n\n<body data-sveltekit-preload-data="hover">\n	<div style="display: contents">' + body + "</div>\n</body>\n\n</html>",
     error: ({ status, message }) => '<!doctype html>\n<html lang="en">\n	<head>\n		<meta charset="utf-8" />\n		<title>' + message + `</title>
@@ -269,10 +281,10 @@ const options = {
 		<div class="error">
 			<span class="status">` + status + '</span>\n			<div class="message">\n				<h1>' + message + "</h1>\n			</div>\n		</div>\n	</body>\n</html>\n"
   },
-  version_hash: "1etmobb"
+  version_hash: "13tctdr"
 };
 function get_hooks() {
-  return import('./chunks/hooks.server-21de29b4.js');
+  return import('./chunks/hooks.server-c536937f.js');
 }
 
 /** @type {Record<string, string>} */

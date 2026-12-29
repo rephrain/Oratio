@@ -7,6 +7,7 @@
 	import ChatPanel from '$lib/components/Chat/ChatPanel.svelte';
 	import NotificationPanel from '$lib/components/Notifications/NotificationPanel.svelte';
 	import ConnectionStatus from '$lib/components/Realtime/ConnectionStatus.svelte';
+	import ThemeToggle from '$lib/components/UI/ThemeToggle.svelte';
 
 	export let user = null;
 
@@ -63,6 +64,7 @@
 				{/if}
 			</button>
 		</div>
+		<ThemeToggle />
 		<div class="h-8 w-px bg-slate-200"></div>
 		<div class="relative">
 			<button

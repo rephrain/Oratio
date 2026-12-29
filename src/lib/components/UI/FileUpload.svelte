@@ -99,6 +99,25 @@
 		transition: all 0.3s ease;
 	}
 
+	:global(html.dark) .file-upload {
+		background: #0f172a;
+		border-color: #334155;
+		color: #e2e8f0;
+	}
+
+	:global(html.dark) .file-upload:hover,
+	:global(html.dark) .file-upload.dragging {
+		border-color: var(--primary);
+		background: rgba(59, 130, 246, 0.12);
+		box-shadow: 0 10px 20px -3px rgba(0, 0, 0, 0.35);
+	}
+
+	:global(html.dark) .upload-icon {
+		background: #1e293b;
+		color: #94a3b8;
+		box-shadow: 0 4px 10px -1px rgba(0, 0, 0, 0.4);
+	}
+
 	.file-upload:hover .upload-icon {
 		color: var(--primary);
 		transform: scale(1.1) rotate(5deg);

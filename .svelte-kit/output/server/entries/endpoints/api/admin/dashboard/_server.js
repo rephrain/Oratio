@@ -1,6 +1,20 @@
 import { j as json } from "../../../../../chunks/index.js";
-import { d as db, e as encounters, u as users, p as patients, s as shifts } from "../../../../../chunks/index3.js";
+import { d as db, e as encounters, u as users, p as patients, s as shifts, a as payments } from "../../../../../chunks/index3.js";
 import { eq, sql, and } from "drizzle-orm";
+function calcTrendPct(current, previous) {
+  const curr = Number(current || 0);
+  const prev = Number(previous || 0);
+  if (prev === 0)
+    return curr > 0 ? 100 : 0;
+  return Math.round((curr - prev) / prev * 100);
+}
+async function getTableTrend(table) {
+  const [row] = await db.select({
+    current: sql`COUNT(*) FILTER (WHERE ${table.created_at} >= NOW() - INTERVAL '30 days')::int`,
+    previous: sql`COUNT(*) FILTER (WHERE ${table.created_at} >= NOW() - INTERVAL '60 days' AND ${table.created_at} < NOW() - INTERVAL '30 days')::int`
+  }).from(table);
+  return calcTrendPct(row?.current, row?.previous);
+}
 async function GET({ locals }) {
   if (!locals.user) {
     return json({ error: "Unauthorized" }, { status: 401 });
@@ -57,9 +71,21 @@ async function GET({ locals }) {
       // fallback as no room concept
       code: shift.user_code
     }));
+    const [usersTrend, encountersTrend, patientsTrend, paymentsTrend] = await Promise.all([
+      getTableTrend(users),
+      getTableTrend(encounters),
+      getTableTrend(patients),
+      getTableTrend(payments)
+    ]);
     return json({
       recentActivity: formattedActivity,
-      onShiftNow
+      onShiftNow,
+      trends: {
+        users: usersTrend,
+        encounters: encountersTrend,
+        patients: patientsTrend,
+        payments: paymentsTrend
+      }
     });
   } catch (err) {
     console.error("Dashboard API error:", err);

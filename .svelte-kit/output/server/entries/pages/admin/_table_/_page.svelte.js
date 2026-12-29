@@ -25,10 +25,10 @@ const AdminDataTable = create_ssr_component(($$result, $$props, $$bindings, slot
   let { limit = 20 } = $$props;
   let { searchable = true } = $$props;
   let { searchPlaceholder = "Search..." } = $$props;
+  let { searchTerm = "" } = $$props;
+  let { sortKey = "" } = $$props;
+  let { sortDir = "asc" } = $$props;
   createEventDispatcher();
-  let searchTerm = "";
-  let sortKey = "";
-  let sortDir = "asc";
   if ($$props.data === void 0 && $$bindings.data && data !== void 0)
     $$bindings.data(data);
   if ($$props.columns === void 0 && $$bindings.columns && columns !== void 0)
@@ -45,6 +45,12 @@ const AdminDataTable = create_ssr_component(($$result, $$props, $$bindings, slot
     $$bindings.searchable(searchable);
   if ($$props.searchPlaceholder === void 0 && $$bindings.searchPlaceholder && searchPlaceholder !== void 0)
     $$bindings.searchPlaceholder(searchPlaceholder);
+  if ($$props.searchTerm === void 0 && $$bindings.searchTerm && searchTerm !== void 0)
+    $$bindings.searchTerm(searchTerm);
+  if ($$props.sortKey === void 0 && $$bindings.sortKey && sortKey !== void 0)
+    $$bindings.sortKey(sortKey);
+  if ($$props.sortDir === void 0 && $$bindings.sortDir && sortDir !== void 0)
+    $$bindings.sortDir(sortDir);
   totalPages = Math.ceil(total / limit) || 1;
   return `<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm flex flex-col">${searchable ? `<div class="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30"><div class="relative max-w-md"><span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]" data-svelte-h="svelte-gv1cf5">search</span> <input type="text" class="w-full pl-10 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-primary/50 dark:focus:border-primary/50 rounded-lg text-sm transition-all focus:ring-0 text-slate-900 dark:text-white placeholder:text-slate-500 shadow-sm"${add_attribute("placeholder", searchPlaceholder, 0)}${add_attribute("value", searchTerm, 0)}></div></div>` : ``} <div class="overflow-x-auto w-full">${loading ? `<div class="p-8 text-center flex flex-col items-center justify-center" data-svelte-h="svelte-joo46k"><span class="material-symbols-outlined animate-spin text-primary text-4xl mb-4">progress_activity</span> <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Loading data...</p></div>` : `${data.length === 0 ? `<div class="p-12 pl-12 text-center flex flex-col items-center justify-center border-t border-slate-200 dark:border-slate-800" data-svelte-h="svelte-i11b4e"><div class="size-16 bg-slate-100 dark:bg-slate-800 text-slate-400 rounded-full flex items-center justify-center mb-4 text-2xl"><span class="material-symbols-outlined text-3xl">inbox</span></div> <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">No Records Found</h3> <p class="text-sm text-slate-500 dark:text-slate-400">There are no entries to display right now.</p></div>` : `<table class="w-full text-left text-sm border-collapse whitespace-nowrap min-w-max"><thead><tr class="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-200 dark:border-slate-800">${each(columns, (col) => {
     return `<th class="${"px-6 py-4 font-bold text-slate-700 dark:text-slate-300 " + escape(
@@ -87,7 +93,7 @@ const AdminModal = create_ssr_component(($$result, $$props, $$bindings, slots) =
   ) + " animate-fadeInUp"}" style="animation-duration: 0.2s;"><div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30"><h2 class="text-xl font-bold text-slate-900 dark:text-white tracking-tight">${escape(title)}</h2> <button class="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors focus:outline-none" data-svelte-h="svelte-ep0ttr"><span class="material-symbols-outlined text-[20px]">close</span></button></div> <div class="p-6 overflow-y-auto custom-scrollbar">${slots.default ? slots.default({}) : ``}</div> ${$$slots.footer ? `<div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex justify-end gap-3 rounded-b-2xl">${slots.footer ? slots.footer({}) : ``}</div>` : ``}</div></div>` : ``}`;
 });
 const css = {
-  code: ".file-upload.svelte-4l1hp8.svelte-4l1hp8{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;border:2px dashed #e2e8f0;border-radius:1rem;background:#f8fafc;cursor:pointer;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);gap:1rem;text-align:center}.file-upload.svelte-4l1hp8.svelte-4l1hp8:hover{border-color:var(--primary);background:var(--primary-light);box-shadow:0 10px 15px -3px rgba(0, 0, 0, 0.05);transform:translateY(-2px)}.file-upload.dragging.svelte-4l1hp8.svelte-4l1hp8{border-color:var(--primary);background:var(--primary-light);transform:scale(1.02)}.upload-icon.svelte-4l1hp8.svelte-4l1hp8{width:3rem;height:3rem;border-radius:50%;background:white;display:flex;align-items:center;justify-content:center;color:#94a3b8;box-shadow:0 4px 6px -1px rgba(0, 0, 0, 0.1);transition:all 0.3s ease}.file-upload.svelte-4l1hp8:hover .upload-icon.svelte-4l1hp8{color:var(--primary);transform:scale(1.1) rotate(5deg)}.upload-icon.svelte-4l1hp8 span.svelte-4l1hp8{font-size:1.5rem}.upload-text.svelte-4l1hp8 p.svelte-4l1hp8{margin:0}",
+  code: ".file-upload.svelte-1fho9zk.svelte-1fho9zk{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;border:2px dashed #e2e8f0;border-radius:1rem;background:#f8fafc;cursor:pointer;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);gap:1rem;text-align:center}.file-upload.svelte-1fho9zk.svelte-1fho9zk:hover{border-color:var(--primary);background:var(--primary-light);box-shadow:0 10px 15px -3px rgba(0, 0, 0, 0.05);transform:translateY(-2px)}.file-upload.dragging.svelte-1fho9zk.svelte-1fho9zk{border-color:var(--primary);background:var(--primary-light);transform:scale(1.02)}.upload-icon.svelte-1fho9zk.svelte-1fho9zk{width:3rem;height:3rem;border-radius:50%;background:white;display:flex;align-items:center;justify-content:center;color:#94a3b8;box-shadow:0 4px 6px -1px rgba(0, 0, 0, 0.1);transition:all 0.3s ease}html.dark .file-upload.svelte-1fho9zk.svelte-1fho9zk{background:#0f172a;border-color:#334155;color:#e2e8f0}html.dark .file-upload.svelte-1fho9zk.svelte-1fho9zk:hover,html.dark .file-upload.dragging.svelte-1fho9zk.svelte-1fho9zk{border-color:var(--primary);background:rgba(59, 130, 246, 0.12);box-shadow:0 10px 20px -3px rgba(0, 0, 0, 0.35)}html.dark .upload-icon.svelte-1fho9zk.svelte-1fho9zk{background:#1e293b;color:#94a3b8;box-shadow:0 4px 10px -1px rgba(0, 0, 0, 0.4)}.file-upload.svelte-1fho9zk:hover .upload-icon.svelte-1fho9zk{color:var(--primary);transform:scale(1.1) rotate(5deg)}.upload-icon.svelte-1fho9zk span.svelte-1fho9zk{font-size:1.5rem}.upload-text.svelte-1fho9zk p.svelte-1fho9zk{margin:0}",
   map: null
 };
 const FileUpload = create_ssr_component(($$result, $$props, $$bindings, slots) => {
@@ -102,7 +108,7 @@ const FileUpload = create_ssr_component(($$result, $$props, $$bindings, slots) =
   if ($$props.maxSize === void 0 && $$bindings.maxSize && maxSize !== void 0)
     $$bindings.maxSize(maxSize);
   $$result.css.add(css);
-  return `<div class="${["file-upload svelte-4l1hp8", ""].join(" ").trim()}" role="button" tabindex="0"><input type="file"${add_attribute("accept", accept, 0)} style="display: none;"> <div class="upload-icon svelte-4l1hp8" data-svelte-h="svelte-k07unu"><span class="material-symbols-outlined svelte-4l1hp8">cloud_upload</span></div> <div class="upload-text svelte-4l1hp8"><p class="font-bold text-slate-700 svelte-4l1hp8">${escape(label)}</p> <p class="text-[11px] text-slate-400 uppercase tracking-widest font-black mt-1 svelte-4l1hp8" data-svelte-h="svelte-c6gbi9">Drag &amp; drop or click to browse</p></div> </div>`;
+  return `<div class="${["file-upload svelte-1fho9zk", ""].join(" ").trim()}" role="button" tabindex="0"><input type="file"${add_attribute("accept", accept, 0)} style="display: none;"> <div class="upload-icon svelte-1fho9zk" data-svelte-h="svelte-k07unu"><span class="material-symbols-outlined svelte-1fho9zk">cloud_upload</span></div> <div class="upload-text svelte-1fho9zk"><p class="font-bold text-slate-700 svelte-1fho9zk">${escape(label)}</p> <p class="text-[11px] text-slate-400 uppercase tracking-widest font-black mt-1 svelte-1fho9zk" data-svelte-h="svelte-c6gbi9">Drag &amp; drop or click to browse</p></div> </div>`;
 });
 function getCacheKey(field) {
   if (!field.fkFilter)
@@ -194,6 +200,9 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
   let data = [];
   let total = 0;
   let currentPage = 1;
+  let searchTerm = "";
+  let sortKey = "";
+  let sortDir = "asc";
   let loading = true;
   let columns = [];
   let showModal = false;
@@ -240,9 +249,25 @@ const Page = create_ssr_component(($$result, $$props, $$bindings, slots) => {
         total,
         page: currentPage,
         limit: 20,
-        loading
+        loading,
+        searchTerm,
+        sortKey,
+        sortDir
       },
-      {},
+      {
+        searchTerm: ($$value) => {
+          searchTerm = $$value;
+          $$settled = false;
+        },
+        sortKey: ($$value) => {
+          sortKey = $$value;
+          $$settled = false;
+        },
+        sortDir: ($$value) => {
+          sortDir = $$value;
+          $$settled = false;
+        }
+      },
       {
         "row-extra": ({ row }) => {
           return `<tr slot="row-extra"><td class="px-6 py-4"><div class="flex items-center gap-2 justify-end"><button class="p-2 text-slate-400 hover:bg-primary/10 hover:text-primary rounded-lg transition-colors flex items-center focus:outline-none" title="Edit" data-svelte-h="svelte-9yvstc"><span class="material-symbols-outlined text-[20px]">edit</span></button> <button class="p-2 text-slate-400 hover:bg-red-500/10 hover:text-red-500 rounded-lg transition-colors flex items-center focus:outline-none" title="Hapus" data-svelte-h="svelte-1v6fnsg"><span class="material-symbols-outlined text-[20px]">delete</span></button></div></td></tr>`;

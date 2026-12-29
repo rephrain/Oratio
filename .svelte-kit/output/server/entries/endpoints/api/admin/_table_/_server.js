@@ -1,6 +1,6 @@
 import { j as json } from "../../../../../chunks/index.js";
-import { d as db, b as doctorItems, u as users, s as shifts, p as patients, c as patientDiseaseHistory, f as patientAllergy, g as patientMedication, t as terminologyMaster, h as documents, e as encounters, i as statusHistory, j as encounterOdontograms, o as odontogramTeeth, k as odontogramSurfaces, l as odontogramRestorations, m as odontogramRestorationSurfaces, q as odontogramDiagnoses, r as odontogramProcedures, v as encounterPrescriptions, w as encounterReferrals, x as items, y as encounterItems, z as payments, A as doctorSuster, B as locations } from "../../../../../chunks/index3.js";
-import { eq, inArray, sql, or, and, desc } from "drizzle-orm";
+import { d as db, c as doctorItems, u as users, s as shifts, p as patients, f as patientDiseaseHistory, g as patientAllergy, h as patientMedication, t as terminologyMaster, i as documents, e as encounters, j as statusHistory, k as encounterOdontograms, o as odontogramTeeth, l as odontogramSurfaces, m as odontogramRestorations, q as odontogramRestorationSurfaces, r as odontogramDiagnoses, v as odontogramProcedures, w as encounterPrescriptions, x as encounterReferrals, y as items, z as encounterItems, a as payments, A as doctorSuster, B as locations } from "../../../../../chunks/index3.js";
+import { eq, inArray, sql, or, desc, asc, and } from "drizzle-orm";
 import { A as ADMIN_TABLES, a as ALLERGY_REACTIONS } from "../../../../../chunks/constants.js";
 import { g as generatePatientId } from "../../../../../chunks/formatters.js";
 import { s as syncPatientAllergiesToSatusehat } from "../../../../../chunks/satusehat.js";
@@ -103,6 +103,8 @@ async function GET({ params, url }) {
   const offset = (page - 1) * limit;
   const all = url.searchParams.get("all") === "true";
   const searchTerm = (url.searchParams.get("q") || "").trim();
+  const sortKey = (url.searchParams.get("sort") || "").trim();
+  const sortDir = url.searchParams.get("dir") === "desc" ? "desc" : "asc";
   const fieldMap = {};
   if (tableConfig.fields) {
     for (const f of tableConfig.fields) {
@@ -110,7 +112,7 @@ async function GET({ params, url }) {
     }
   }
   const filters = [];
-  const skipParams = ["page", "limit", "offset", "all", "q"];
+  const skipParams = ["page", "limit", "offset", "all", "q", "sort", "dir"];
   if (params.table === "items") {
     skipParams.push("doctor_id");
   }
@@ -148,18 +150,25 @@ async function GET({ params, url }) {
     }
   });
   if (searchTerm) {
-    const searchableFields = (tableConfig.fields || []).filter(
-      (field) => field.type !== "password" && field.type !== "m2m" && table[field.key]
-    );
+    const configFieldKeys = (tableConfig.fields || []).filter((field) => field.type !== "password" && field.type !== "m2m").map((field) => field.key);
+    const candidateKeys = new Set(configFieldKeys);
+    if (table.id)
+      candidateKeys.add("id");
+    const searchableKeys = [...candidateKeys].filter((k) => table[k]);
     const searchPattern = `%${searchTerm}%`;
-    const searchFilters = searchableFields.map(
-      (field) => sql`CAST(${table[field.key]} AS TEXT) ILIKE ${searchPattern}`
+    const searchFilters = searchableKeys.map(
+      (key) => sql`CAST(${table[key]} AS TEXT) ILIKE ${searchPattern}`
     );
     if (searchFilters.length > 0) {
       filters.push(or(...searchFilters));
     }
   }
   const query = db.select().from(table);
+  if (sortKey && table[sortKey]) {
+    query.orderBy(sortDir === "desc" ? desc(table[sortKey]) : asc(table[sortKey]));
+  } else if (table.created_at) {
+    query.orderBy(desc(table.created_at));
+  }
   if (!all) {
     query.limit(limit).offset(offset);
   }

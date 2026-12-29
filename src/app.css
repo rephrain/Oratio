@@ -1609,3 +1609,516 @@ tbody tr:last-child td {
   scrollbar-color: rgba(156, 163, 175, 0.3) transparent;
 }
 }
+
+
+/* ============================================
+   Global Dark Mode System (html.dark)
+   Outside @layer app so it cleanly overrides
+   Tailwind Play CDN utilities in dev & prod.
+   ============================================ */
+
+html.dark {
+  color-scheme: dark;
+  --tw-bg-light: #0f172a;
+  --tw-secondary: #1e293b;
+
+  --gray-50: #0f172a;
+  --gray-100: #1e293b;
+  --gray-200: #334155;
+  --gray-300: #475569;
+  --gray-400: #64748b;
+  --gray-500: #94a3b8;
+  --gray-600: #cbd5e1;
+  --gray-700: #e2e8f0;
+  --gray-800: #f1f5f9;
+  --gray-900: #f8fafc;
+
+  --success-light: rgba(16, 185, 129, 0.16);
+  --warning-light: rgba(245, 158, 11, 0.16);
+  --danger-light: rgba(239, 68, 68, 0.16);
+  --info-light: rgba(59, 130, 246, 0.16);
+
+  --page-bg: #0b1220;
+  --card-bg: #111b2e;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --border-color: #233046;
+  --secondary: #1e293b;
+  --primary-light: rgba(99, 102, 241, 0.16);
+  --accent-light: rgba(139, 92, 246, 0.16);
+}
+
+html.dark .role-admin {
+  --page-bg: #0b1220;
+  --secondary: #1e293b;
+  --primary-light: rgba(99, 102, 241, 0.18);
+  --accent-light: rgba(139, 92, 246, 0.18);
+}
+
+html.dark .role-kasir {
+  --page-bg: #071412;
+  --secondary: #102521;
+  --primary-light: rgba(16, 185, 129, 0.18);
+  --accent-light: rgba(20, 184, 166, 0.18);
+}
+
+html.dark .role-dokter {
+  --page-bg: #0b1220;
+  --secondary: #132238;
+  --primary-light: rgba(59, 130, 246, 0.18);
+  --accent-light: rgba(56, 189, 248, 0.18);
+}
+
+html.dark .role-suster {
+  --page-bg: #150c12;
+  --secondary: #261420;
+  --primary-light: rgba(225, 29, 72, 0.18);
+  --accent-light: rgba(251, 113, 133, 0.18);
+}
+
+html.dark body {
+  background-color: var(--page-bg);
+  color: var(--text-primary);
+}
+
+/* --- Native Form Elements --- */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html.dark select,
+html.dark textarea {
+  color-scheme: dark;
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+html.dark option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+/* --- Core App Shell / Design System --- */
+html.dark .top-header {
+  background-color: #0f172a;
+  border-bottom-color: #1e293b;
+}
+
+html.dark .card,
+html.dark .queue-card,
+html.dark .summary-bar,
+html.dark .table-container,
+html.dark .modal-content,
+html.dark .toast {
+  background-color: #111b2e;
+  border-color: #233046;
+  color: #f1f5f9;
+}
+
+html.dark .modal-header,
+html.dark .modal-footer {
+  border-color: #233046;
+}
+
+html.dark .pagination-btn {
+  background-color: #111b2e;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+html.dark .pagination-btn:hover:not(:disabled) {
+  background-color: #1e293b;
+}
+
+html.dark .btn-secondary {
+  background-color: #1e293b;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
+html.dark .btn-secondary:hover:not(:disabled) {
+  background-color: #334155;
+}
+
+html.dark .btn-ghost:hover:not(:disabled) {
+  background-color: #1e293b;
+}
+
+html.dark .form-input,
+html.dark .form-select,
+html.dark .form-textarea {
+  background-color: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+html.dark .form-input:disabled,
+html.dark .form-select:disabled {
+  background-color: #1e293b;
+  color: #64748b;
+}
+
+html.dark .table th,
+html.dark table thead {
+  background-color: #0f172a;
+  border-color: #233046;
+  color: #cbd5e1;
+}
+
+html.dark .table td {
+  border-color: #1e293b;
+  color: #e2e8f0;
+}
+
+/* --- Tailwind Surface Overrides --- */
+html.dark .bg-white {
+  background-color: #111b2e;
+}
+
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70,
+html.dark .bg-white\/50,
+html.dark .bg-white\/40 {
+  background-color: rgba(17, 27, 46, 0.9);
+}
+
+html.dark .bg-background-light {
+  background-color: var(--page-bg);
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/30,
+html.dark .bg-gray-50 {
+  background-color: #0f172a;
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/80,
+html.dark .bg-slate-100\/70,
+html.dark .bg-slate-100\/50,
+html.dark .bg-gray-100,
+html.dark .bg-secondary,
+html.dark .bg-secondary\/30 {
+  background-color: #1e293b;
+}
+
+html.dark .bg-primary\/\[0\.02\] {
+  background-color: rgba(59, 130, 246, 0.08);
+}
+
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/70,
+html.dark .bg-slate-200\/50,
+html.dark .bg-gray-200 {
+  background-color: #273449;
+}
+
+html.dark .bg-slate-300 {
+  background-color: #334155;
+}
+
+/* Soft tinted surfaces / badges */
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/30,
+html.dark .bg-green-50\/50 {
+  background-color: rgba(16, 185, 129, 0.16);
+}
+html.dark .bg-emerald-100,
+html.dark .bg-emerald-100\/50,
+html.dark .bg-green-100,
+html.dark .bg-green-100\/50 {
+  background-color: rgba(16, 185, 129, 0.24);
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/50,
+html.dark .bg-blue-50\/30 {
+  background-color: rgba(59, 130, 246, 0.16);
+}
+html.dark .bg-blue-100,
+html.dark .bg-blue-100\/50 {
+  background-color: rgba(59, 130, 246, 0.24);
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/50 {
+  background-color: rgba(245, 158, 11, 0.16);
+}
+html.dark .bg-amber-100,
+html.dark .bg-amber-100\/50 {
+  background-color: rgba(245, 158, 11, 0.24);
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/60,
+html.dark .bg-rose-50\/50,
+html.dark .bg-red-50,
+html.dark .bg-red-50\/40,
+html.dark .bg-red-50\/30 {
+  background-color: rgba(244, 63, 94, 0.16);
+}
+html.dark .bg-rose-100,
+html.dark .bg-rose-100\/50,
+html.dark .bg-red-100 {
+  background-color: rgba(244, 63, 94, 0.24);
+}
+
+html.dark .bg-teal-50,
+html.dark .bg-teal-50\/50 {
+  background-color: rgba(20, 184, 166, 0.16);
+}
+html.dark .bg-teal-100 {
+  background-color: rgba(20, 184, 166, 0.24);
+}
+
+html.dark .bg-orange-50,
+html.dark .bg-orange-50\/50 {
+  background-color: rgba(249, 115, 22, 0.16);
+}
+html.dark .bg-orange-100 {
+  background-color: rgba(249, 115, 22, 0.24);
+}
+
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/50,
+html.dark .bg-violet-50,
+html.dark .bg-purple-50,
+html.dark .bg-purple-50\/50 {
+  background-color: rgba(99, 102, 241, 0.16);
+}
+html.dark .bg-indigo-100\/50,
+html.dark .bg-purple-100 {
+  background-color: rgba(139, 92, 246, 0.24);
+}
+
+/* Core .badge-* dark contrast */
+html.dark .badge-success {
+  color: #6ee7b7;
+}
+html.dark .badge-warning {
+  color: #fcd34d;
+}
+html.dark .badge-danger {
+  color: #fda4af;
+}
+html.dark .badge-info {
+  color: #93c5fd;
+}
+html.dark .badge-gray {
+  background-color: #1e293b;
+  color: #cbd5e1;
+}
+
+/* Preserve white surfaces only inside explicit dark-contrast elements (none needed on aside) */
+html.dark aside .bg-white {
+  background-color: #1e293b;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+/* --- Tailwind Text Overrides --- */
+html.dark .text-slate-900,
+html.dark .text-gray-900 {
+  color: #f8fafc;
+}
+
+html.dark .text-slate-800,
+html.dark .text-gray-800 {
+  color: #f1f5f9;
+}
+
+html.dark .text-slate-700,
+html.dark .text-gray-700 {
+  color: #e2e8f0;
+}
+
+html.dark .text-slate-600,
+html.dark .text-gray-600 {
+  color: #cbd5e1;
+}
+
+html.dark .text-slate-500,
+html.dark .text-gray-500 {
+  color: #94a3b8;
+}
+
+html.dark .text-blue-900 {
+  color: #93c5fd;
+}
+
+html.dark .text-\[\#4C1D2F\] {
+  color: #fda4af;
+}
+
+html.dark .text-emerald-700,
+html.dark .text-emerald-600,
+html.dark .text-green-700,
+html.dark .text-green-600 {
+  color: #6ee7b7;
+}
+html.dark .text-teal-700,
+html.dark .text-teal-600 {
+  color: #5eead4;
+}
+html.dark .text-amber-700,
+html.dark .text-amber-600 {
+  color: #fcd34d;
+}
+html.dark .text-blue-700,
+html.dark .text-blue-600 {
+  color: #93c5fd;
+}
+html.dark .text-rose-700,
+html.dark .text-rose-600,
+html.dark .text-red-700,
+html.dark .text-red-600 {
+  color: #fda4af;
+}
+html.dark .text-orange-600 {
+  color: #fdba74;
+}
+html.dark .text-indigo-700,
+html.dark .text-indigo-600 {
+  color: #a5b4fc;
+}
+html.dark .text-purple-700,
+html.dark .text-purple-600 {
+  color: #d8b4fe;
+}
+
+/* --- Tailwind Border & Divider Overrides --- */
+html.dark .border-slate-50,
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-gray-100,
+html.dark .border-gray-200,
+html.dark .border-white\/40 {
+  border-color: #233046;
+}
+
+html.dark .border-slate-300,
+html.dark .border-gray-300 {
+  border-color: #334155;
+}
+
+html.dark .border-emerald-200,
+html.dark .border-emerald-100 {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+html.dark .border-teal-200,
+html.dark .border-teal-100 {
+  border-color: rgba(20, 184, 166, 0.35);
+}
+html.dark .border-blue-200,
+html.dark .border-blue-100 {
+  border-color: rgba(59, 130, 246, 0.35);
+}
+html.dark .border-amber-200,
+html.dark .border-amber-100 {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+html.dark .border-rose-200,
+html.dark .border-rose-100,
+html.dark .border-red-200,
+html.dark .border-red-100 {
+  border-color: rgba(244, 63, 94, 0.35);
+}
+html.dark .border-orange-200,
+html.dark .border-orange-100 {
+  border-color: rgba(249, 115, 22, 0.35);
+}
+
+html.dark .divide-slate-50 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1e293b;
+}
+
+/* --- Hover States --- */
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/50:hover,
+html.dark .hover\:bg-gray-50:hover {
+  background-color: #1e293b;
+}
+
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-200:hover,
+html.dark .hover\:bg-gray-100:hover {
+  background-color: #273449;
+}
+
+html.dark .hover\:bg-white:hover {
+  background-color: #1e293b;
+}
+
+html.dark .hover\:bg-red-50:hover,
+html.dark .hover\:bg-rose-50:hover {
+  background-color: rgba(244, 63, 94, 0.16);
+}
+
+html.dark .hover\:text-slate-700:hover,
+html.dark .hover\:text-slate-900:hover {
+  color: #f8fafc;
+}
+
+/* --- Shadows --- */
+html.dark .shadow-slate-200\/50 {
+  --tw-shadow-color: rgba(0, 0, 0, 0.45);
+}
+
+/* --- Search Dropdowns & Popovers --- */
+html.dark .search-results {
+  background-color: #111b2e;
+  border-color: #334155;
+  box-shadow: 0 20px 35px rgba(0, 0, 0, 0.45);
+  color: #f1f5f9;
+}
+
+html.dark .search-result-item {
+  border-bottom-color: #1e293b;
+  color: #e2e8f0;
+}
+
+html.dark .search-result-item:hover {
+  background-color: #1e293b;
+  color: #f8fafc;
+}
+
+html.dark .ring-black\/5 {
+  --tw-ring-color: rgba(148, 163, 184, 0.16);
+}
+
+html.dark .text-slate-200 {
+  color: #475569;
+}
+
+html.dark .odontogram-container {
+  background-color: #111b2e;
+  border-color: #233046;
+}
+
+/* --- Scrollbars --- */
+html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+}
+
+html.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+}
+
+html.dark .custom-scrollbar {
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
